@@ -18,6 +18,7 @@ koinAndroid = "3.5.6"
 kotlinGradlePlugin = "2.1.21"
 
 kotlinxCoroutinesAndroid = "1.10.2"
+junit = "4.13.2"
 google_play_billing_version = "7.0.0"
 fast_scroll_libraryVersion = "1.2.0"
 lifecycle_version = "2.9.1"
@@ -45,6 +46,7 @@ slidableactivity = "2.1.0"
 
 [libraries]
 #dependencies
+junit = { group = "junit", name = "junit", version.ref = "junit" }
 #navigation
 androidx-navigation-ui-ktx = { module = "androidx.navigation:navigation-ui-ktx", version.ref = "navigation_version" }
 androidx-navigation-fragment-ktx = { module = "androidx.navigation:navigation-fragment-ktx", version.ref = "navigation_version" }
