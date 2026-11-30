@@ -21,6 +21,16 @@ class ArtistSeparatorTest {
     }
 
     @Test
+    fun `split drops empty leading artist from bracketed credit`() {
+        assertEquals(listOf("Other"), ArtistSeparator.split("(ft. Other)"))
+    }
+
+    @Test
+    fun `split keeps unrelated brackets in artist name`() {
+        assertEquals(listOf("Artist (Live)"), ArtistSeparator.split("Artist (Live)"))
+    }
+
+    @Test
     fun `split keeps slash inside artist name`() {
         assertEquals(listOf("AC/DC"), ArtistSeparator.split("AC/DC"))
     }
