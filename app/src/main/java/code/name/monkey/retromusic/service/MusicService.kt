@@ -125,6 +125,12 @@ import java.util.Objects
 import java.util.Random
 
 
+internal fun indexOfSongById(queue: List<Song>, song: Song): Int =
+    queue.indexOfFirst { it.id == song.id }
+
+internal fun containsSongById(queue: List<Song>, song: Song): Boolean =
+    indexOfSongById(queue, song) != -1
+
 /**
  * @author Karim Abou Zeid (kabouzeid), Andrew Neal. Modified by Prathamesh More
  */
@@ -919,13 +925,13 @@ class MusicService : MediaBrowserServiceCompat(),
     }
 
     private fun removeSongImpl(song: Song) {
-        val deletePosition = playingQueue.indexOf(song)
+        val deletePosition = indexOfSongById(playingQueue, song)
         if (deletePosition != -1) {
             playingQueue.removeAt(deletePosition)
             rePosition(deletePosition)
         }
 
-        val originalDeletePosition = originalPlayingQueue.indexOf(song)
+        val originalDeletePosition = indexOfSongById(originalPlayingQueue, song)
         if (originalDeletePosition != -1) {
             originalPlayingQueue.removeAt(originalDeletePosition)
             rePosition(originalDeletePosition)
@@ -939,7 +945,9 @@ class MusicService : MediaBrowserServiceCompat(),
 
     fun removeSongs(songs: List<Song>) {
         for (song in songs) {
-            while (playingQueue.contains(song) || originalPlayingQueue.contains(song)) {
+            while (containsSongById(playingQueue, song) ||
+                containsSongById(originalPlayingQueue, song)
+            ) {
                 removeSongImpl(song)
             }
         }
