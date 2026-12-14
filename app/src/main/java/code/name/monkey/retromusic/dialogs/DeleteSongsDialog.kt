@@ -87,7 +87,13 @@ class DeleteSongsDialog : DialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         libraryViewModel = activity?.getViewModel() as LibraryViewModel
-        val songs = extraNotNull<List<Song>>(EXTRA_SONG).value
+        // Skip entries without a MediaStore id (e.g. the id -1 placeholder song):
+        // createDeleteRequest() throws IllegalArgumentException for them.
+        val songs = extraNotNull<List<Song>>(EXTRA_SONG).value.filter { it.id >= 0 }
+        if (songs.isEmpty()) {
+            dismissAllowingStateLoss()
+            return super.onCreateDialog(savedInstanceState)
+        }
         if (VersionUtils.hasR()) {
             val deleteResultLauncher =
                 registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
