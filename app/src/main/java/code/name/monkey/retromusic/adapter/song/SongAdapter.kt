@@ -14,6 +14,10 @@
  */
 package code.name.monkey.retromusic.adapter.song
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.graphics.Typeface
@@ -27,7 +31,9 @@ import androidx.core.os.bundleOf
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.navigation.findNavController
+import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.EXTRA_ALBUM_ID
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.adapter.base.AbsMultiSelectAdapter
@@ -42,6 +48,9 @@ import code.name.monkey.retromusic.helper.SortOrder
 import code.name.monkey.retromusic.helper.menu.SongMenuHelper
 import code.name.monkey.retromusic.helper.menu.SongsMenuHelper
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.MusicService.Companion.META_CHANGED
+import code.name.monkey.retromusic.service.MusicService.Companion.PLAY_STATE_CHANGED
+import code.name.monkey.retromusic.service.MusicService.Companion.QUEUE_CHANGED
 import code.name.monkey.retromusic.util.ArtistSeparator
 import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
@@ -65,11 +74,104 @@ open class SongAdapter(
 ), PopupTextProvider {
 
     private var showSectionName = true
+    private val attachedRecyclerViews = mutableSetOf<RecyclerView>()
+    private val windowAttachedRecyclerViews = mutableSetOf<RecyclerView>()
+    private var metaReceiverRegistered = false
+    private var lastPlayingSongId: Long = MusicPlayerRemote.currentSong.id
+
+    private val playingMetaReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == META_CHANGED ||
+                intent.action == PLAY_STATE_CHANGED ||
+                intent.action == QUEUE_CHANGED
+            ) {
+                updatePlayingSongHighlight()
+            }
+        }
+    }
+
+    private val recyclerViewAttachListener = object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(view: View) {
+            (view as? RecyclerView)?.let {
+                windowAttachedRecyclerViews.add(it)
+                updatePlayingMetaRegistration()
+                updatePlayingSongHighlight()
+            }
+        }
+
+        override fun onViewDetachedFromWindow(view: View) {
+            (view as? RecyclerView)?.let {
+                windowAttachedRecyclerViews.remove(it)
+                updatePlayingMetaRegistration()
+            }
+        }
+    }
 
     init {
         this.showSectionName = showSectionName
         this.setHasStableIds(true)
     }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        if (attachedRecyclerViews.add(recyclerView)) {
+            recyclerView.addOnAttachStateChangeListener(recyclerViewAttachListener)
+            if (recyclerView.isAttachedToWindow) {
+                windowAttachedRecyclerViews.add(recyclerView)
+            }
+            updatePlayingMetaRegistration()
+            if (recyclerView.isAttachedToWindow) {
+                updatePlayingSongHighlight()
+            }
+        }
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        if (attachedRecyclerViews.remove(recyclerView)) {
+            recyclerView.removeOnAttachStateChangeListener(recyclerViewAttachListener)
+            windowAttachedRecyclerViews.remove(recyclerView)
+            updatePlayingMetaRegistration()
+        }
+        super.onDetachedFromRecyclerView(recyclerView)
+    }
+
+    private fun updatePlayingMetaRegistration() {
+        val shouldRegister = windowAttachedRecyclerViews.isNotEmpty()
+        if (shouldRegister == metaReceiverRegistered) return
+
+        val broadcastManager = LocalBroadcastManager.getInstance(activity)
+        if (shouldRegister) {
+            val filter = IntentFilter().apply {
+                addAction(META_CHANGED)
+                addAction(PLAY_STATE_CHANGED)
+                addAction(QUEUE_CHANGED)
+            }
+            broadcastManager.registerReceiver(playingMetaReceiver, filter)
+        } else {
+            broadcastManager.unregisterReceiver(playingMetaReceiver)
+        }
+        metaReceiverRegistered = shouldRegister
+    }
+
+    private fun updatePlayingSongHighlight() {
+        val currentPlayingSongId = MusicPlayerRemote.currentSong.id
+        if (currentPlayingSongId == lastPlayingSongId) return
+
+        val previousPlayingSongId = lastPlayingSongId
+        lastPlayingSongId = currentPlayingSongId
+
+        if (!shouldRefreshPlayingSong()) return
+
+        dataSet.forEachIndexed { index, song ->
+            if (song.id == previousPlayingSongId || song.id == currentPlayingSongId) {
+                notifyItemChanged(getAdapterPositionForSong(index))
+            }
+        }
+    }
+
+    protected open fun shouldRefreshPlayingSong(): Boolean = true
+
+    protected open fun getAdapterPositionForSong(position: Int): Int = position
 
     open fun swapDataSet(dataSet: List<Song>) {
         this.dataSet = ArrayList(dataSet)

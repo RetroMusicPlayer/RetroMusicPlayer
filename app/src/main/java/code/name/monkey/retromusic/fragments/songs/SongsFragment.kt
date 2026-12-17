@@ -66,12 +66,6 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
 
         if (currentPosition == -1) return
 
-        if (previousPlayingPosition != RecyclerView.NO_POSITION) {
-            adapter.notifyItemChanged(previousPlayingPosition)
-        }
-
-        adapter.notifyItemChanged(currentPosition)
-
         if (currentPosition != previousPlayingPosition && PreferenceUtil.scrollToPlayingSong) {
             recyclerView.scrollToPosition(currentPosition)
         }

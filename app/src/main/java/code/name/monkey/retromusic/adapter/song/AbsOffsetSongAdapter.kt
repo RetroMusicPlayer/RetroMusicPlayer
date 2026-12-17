@@ -29,6 +29,10 @@ abstract class AbsOffsetSongAdapter(
     @LayoutRes itemLayoutRes: Int
 ) : SongAdapter(activity, dataSet, itemLayoutRes) {
 
+    override fun getAdapterPositionForSong(position: Int): Int {
+        return position + 1
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SongAdapter.ViewHolder {
         if (viewType == OFFSET_ITEM) {
             val view = LayoutInflater.from(activity)

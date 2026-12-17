@@ -57,8 +57,6 @@ class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playli
 
     private lateinit var playlist: PlaylistWithSongs
     private lateinit var playlistSongAdapter: OrderablePlaylistSongAdapter
-    private var dragDropManager: RecyclerViewDragDropManager? = null
-    private var lastPlayingSongId: Long = RecyclerView.NO_ID
 
     private val _searchFlow = MutableSharedFlow<CharSequence?>()
 
@@ -159,19 +157,17 @@ class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playli
             ArrayList(),
             R.layout.item_queue
         )
-        lastPlayingSongId = MusicPlayerRemote.currentSong.id
 
-        val dragManager = RecyclerViewDragDropManager()
-        dragDropManager = dragManager
+        val dragDropManager = RecyclerViewDragDropManager()
 
         val wrappedAdapter: RecyclerView.Adapter<*> =
-            dragManager.createWrappedAdapter(playlistSongAdapter)
+            dragDropManager.createWrappedAdapter(playlistSongAdapter)
 
         binding.recyclerView.apply {
             adapter = wrappedAdapter
             layoutManager = LinearLayoutManager(requireContext())
             itemAnimator = DraggableItemAnimator()
-            dragManager.attachRecyclerView(this)
+            dragDropManager.attachRecyclerView(this)
             ThemedFastScroller.create(this)
         }
         playlistSongAdapter.registerAdapterDataObserver(object :
@@ -181,34 +177,6 @@ class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playli
                 checkIsEmpty()
             }
         })
-    }
-
-    override fun onPlayingMetaChanged() {
-        super.onPlayingMetaChanged()
-        updatePlayingSongHighlight()
-    }
-
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-        updatePlayingSongHighlight(force = true)
-    }
-
-    private fun updatePlayingSongHighlight(force: Boolean = false) {
-        if (!::playlistSongAdapter.isInitialized) return
-        if (dragDropManager?.isDragging == true) return
-        val currentPlayingSongId = MusicPlayerRemote.currentSong.id
-        if (!force && currentPlayingSongId == lastPlayingSongId) return
-
-        val oldPosition = playlistSongAdapter.dataSet.indexOfFirst { it.id == lastPlayingSongId }
-        val newPosition =
-            playlistSongAdapter.dataSet.indexOfFirst { it.id == currentPlayingSongId }
-        if (oldPosition != RecyclerView.NO_POSITION) {
-            playlistSongAdapter.notifyItemChanged(oldPosition)
-        }
-        if (newPosition != RecyclerView.NO_POSITION && newPosition != oldPosition) {
-            playlistSongAdapter.notifyItemChanged(newPosition)
-        }
-        lastPlayingSongId = currentPlayingSongId
     }
 
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
@@ -261,8 +229,6 @@ class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playli
 
     override fun onDestroyView() {
         super.onDestroyView()
-        dragDropManager?.release()
-        dragDropManager = null
         _binding = null
     }
 }

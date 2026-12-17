@@ -47,6 +47,7 @@ class OrderablePlaylistSongAdapter(
     private var filtered = false
     private var filter: CharSequence? = null
     private var fullDataSet: MutableList<Song>
+    private var isDragging = false
 
     init {
         this.setHasStableIds(true)
@@ -140,11 +141,17 @@ class OrderablePlaylistSongAdapter(
     }
 
     override fun onItemDragStarted(position: Int) {
+        isDragging = true
         notifyDataSetChanged()
     }
 
     override fun onItemDragFinished(fromPosition: Int, toPosition: Int, result: Boolean) {
+        isDragging = false
         notifyDataSetChanged()
+    }
+
+    override fun shouldRefreshPlayingSong(): Boolean {
+        return !isDragging
     }
 
     fun saveSongs(playlistEntity: PlaylistEntity) {
