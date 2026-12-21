@@ -173,6 +173,7 @@ dependencies {
     implementation(libs.tankery.circularSeekBar)
 
     implementation(libs.androidx.exoplayer)
+    implementation(libs.media3.ffmpeg.decoder)
 }
 
 fun getProperties(fileName: String): Properties? {
