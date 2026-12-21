@@ -24,9 +24,17 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuItem
+import android.widget.EditText
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.lifecycleScope
+import code.name.monkey.retromusic.repository.IdentifyRepository
+import code.name.monkey.retromusic.repository.IdentifiedTrack
+import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.appthemehelper.util.MaterialValueHelper
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivitySongTagEditorBinding
@@ -43,9 +51,12 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.request.target.ImageViewTarget
 import com.bumptech.glide.request.transition.Transition
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.shape.MaterialShapeDrawable
+import kotlinx.coroutines.launch
 import org.jaudiotagger.tag.FieldKey
 import org.koin.android.ext.android.inject
+import java.io.File
 import java.util.*
 
 class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>() {
@@ -55,6 +66,8 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
 
 
     private val songRepository by inject<SongRepository>()
+    private val identifyRepository by inject<IdentifyRepository>()
+    private val identifyKeys by inject<IdentifyKeyProvider>()
 
     private var albumArtBitmap: Bitmap? = null
     private var deleteAlbumArt: Boolean = false
@@ -202,6 +215,100 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
 
                 override fun setResource(resource: BitmapPaletteWrapper?) {}
             })
+    }
+
+    // ---------- C1: identificación por huella ----------
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_tag_editor, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.action_identify -> {
+                startIdentification()
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    private fun startIdentification() {
+        if (!identifyKeys.hasAppKey()) {
+            showKeyDialog()
+            return
+        }
+        val path = currentSongPath()
+        if (path == null) {
+            showToast(R.string.identify_no_match, Toast.LENGTH_SHORT)
+            return
+        }
+        val progress = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.identify_title)
+            .setMessage(R.string.identify_working)
+            .setCancelable(false)
+            .show()
+            .colorButtons()
+        lifecycleScope.launch {
+            val result = identifyRepository.identify(File(path))
+            progress.dismiss()
+            if (!result.ok || result.track == null) {
+                val error = result.error ?: getString(R.string.identify_no_match)
+                showToast(getString(R.string.identify_error, error), Toast.LENGTH_LONG)
+            } else {
+                showResultDialog(result.track!!)
+            }
+        }
+    }
+
+    private fun showKeyDialog() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
+            setPadding(pad, pad, pad, pad)
+        }
+        val appInput = EditText(this).apply { hint = getString(R.string.identify_app_key) }
+        val userInput = EditText(this).apply { hint = getString(R.string.identify_user_key) }
+        appInput.setText(identifyKeys.appKey)
+        userInput.setText(identifyKeys.userKey)
+        container.addView(appInput)
+        container.addView(userInput)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.identify_configure_title)
+            .setMessage(R.string.identify_configure_note)
+            .setView(container)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                identifyKeys.appKey = appInput.text.toString()
+                identifyKeys.userKey = userInput.text.toString()
+                showToast(R.string.identify_keys_saved, Toast.LENGTH_LONG)
+            }
+            .show()
+            .colorButtons()
+    }
+
+    private fun showResultDialog(track: IdentifiedTrack) {
+        val title = track.title ?: "?"
+        val artist = track.artist ?: "?"
+        val album = track.album ?: "?"
+        val msg = getString(R.string.identify_result, artist, album, track.score.toInt()) +
+            "\n$title"
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.identify_title)
+            .setMessage(msg)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.identify_apply) { _, _ ->
+                binding.songText.setText(title)
+                binding.artistText.setText(artist)
+                if (track.album != null) binding.albumText.setText(album)
+                track.genre?.let { binding.genreText.setText(it) }
+                track.year?.let { binding.yearText.setText(it.toString()) }
+                dataChanged()
+                showToast(R.string.identify_applied, Toast.LENGTH_SHORT)
+            }
+            .show()
+            .colorButtons()
     }
 
     companion object {

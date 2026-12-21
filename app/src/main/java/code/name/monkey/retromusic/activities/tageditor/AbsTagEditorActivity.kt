@@ -301,6 +301,9 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
 
     protected abstract fun getSongUris(): List<Uri>
 
+    /** C1: path del primer archivo del editor, para la identificación por huella. */
+    protected fun currentSongPath(): String? = songPaths?.firstOrNull()
+
     protected fun searchWebFor(vararg keys: String) {
         val stringBuilder = StringBuilder()
         for (key in keys) {

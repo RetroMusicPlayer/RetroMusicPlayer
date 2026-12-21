@@ -20,6 +20,13 @@
 | 8 | Stats tipo Wrapped + UI | D2/D5 | Room + métricas Spotify-like | 🟡 |
 | 9 | Scrobbling nativo | E2/E3 | ListenBrainz + Last.fm | 🟡 |
 | 10 | SAF / renombrado / temas | A8/H3/G3 | DocumentFile / patrones / appthemehelper | 🟢 |
+| 11 | Núcleo DJ IA 100 % en APK | DJ-A1–A4, B1–B6, C2, D1–D4 | Plan C determinista: Room + escaneo + tags + crossfade + loudness + Smart Mixes + Radar + Cápsula; reutiliza J1–J5, G1, B1/B2 | 🟡 |
+| 12 | Clasificador local DJ IA | DJ-C1 | MediaPipe Tasks Audio + YAMNet (no `tflite-task-audio`); degradar a heurística si minSdk < 28 | 🔴 |
+| 13 | Gestor de Pack DJ-LLM | DJ-PACK | `filesDir/models/`, barra de progreso, tamaño + checksum, borrado con confirmación; Plan C ya activo | 🟡 |
+| 14 | LLM local A/B con fallback | DJ-LLM-A/B | GGUF 1.5B Q4_K_M (~1 GB) → 0.5B (~400 MB) → C; carga *lazy*, liberación en background, JSON estricto | 🔴 |
+| 15 | Voz + STT opcional | DJ-V-A–E, DJ-V-STT | Silencio/Nota del DJ/stingers primero; Piper/Kokoro solo si compila limpio; nube desactivada; push-to-talk o texto | 🟡 |
+
+**Apéndice DJ IA (filas 11–15):** se agrega al final del roadmap, pero **su orden de ejecución no es el de dificultad**: se rige por `docs/DJ_IA_PLAN.md` §4 — primero el núcleo dentro del APK, luego el Gestor del LLM (con Plan C desde el día 1) y por último la voz.
 
 ---
 
@@ -136,6 +143,40 @@
 - **H3 renombrado:** patrones estilo AutomaTag (`%track% - %title%`), no destructivo, con preview.
 - **G3/temas:** RetroMusicPlayer usa `appthemehelper` (26 estilos Now Playing + Material You). **Última opción:** crear temas nuevos basados en los existentes o nuevos; el sistema ya soporta accent color + dynamic color.
 - **I4 rate limiter:** interceptor OkHttp con backoff + jitter (AcoustID 3/s, MB 1/s, LRCLIB ~45-90/min). **I5 cache:** disco con TTL (letras/portadas/MBID).
+
+---
+
+## J. DJ IA — ruta de implementación
+
+**Fuente de verdad de estado:** `FEATURE_INVENTORY.md` → «J. DJ IA». **Diseño completo y matrices A/B/C:** `docs/DJ_IA_PLAN.md`.
+**Hardware objetivo:** 8 GB RAM física (swap = red de seguridad, **no** RAM de cómputo), ~50 GB libres, offline-first.
+**Regla de orden:** núcleo 100 % dentro del APK → Gestor del LLM → voz (ver §4 del plan).
+
+| ID | Función | Ruta viable (más eficiente) | Cómo exprimirla / completarla | Estado · Esfuerzo |
+|---|---|---|---|---|
+| DJ-A1 | Crossfade | C: `fadeOut`/`fadeIn` sobre Media3 existente (G1); A: doble instancia + rampa; B: `AudioProcessor` con *skip silence* | Adaptar por silencios; no tocar notificación/MediaSession; B evita segunda instancia | 💡 · 🟡/🔴 |
+| DJ-A2 | BPM / key / LUFS | C: tags ID3/Vorbis + energía por densidad/pico; B: ventana 30–45 s; A: DSP en background | Persistir en Room al escanear; muestrear para bibliotecas grandes | 💡 · 🟡 |
+| DJ-A3 | Álbumes continuos | Regla por `album`+`disc`: sin crossfade dentro del álbum | Añadir heurística para Live/DJ set/conceptual | 💡 · 🟢 |
+| DJ-A4 | Silencios e intro/outro | Umbrales fijos como default; marcadores en metadata, nunca borrar audio | A/B: umbrales configurables y marcadores editables | 💡 · 🟢 |
+| DJ-B1–B2 | Bloques + Smart Mixes | Bloques fijos y filtros duros (género/década/BPM/idioma/mood); B: scoring ponderado | Perfiles gym/madrugada/enfoque/fiesta; tolerar campos vacíos | 💡 · 🟡 |
+| DJ-B3–B4 | Similitud + anti-fatiga | B: scoring ponderado; C: aleatorio inteligente; anti-fatiga como filtro final | Coseno en Room solo con pack; no repetir artista/álbum seguido, balancear duración | 💡 · 🟡 |
+| DJ-B5–B6 | Controles en vivo + curaduría temporal | Cuatro botones deterministas; planificador de duración y momento del día | «45 min para correr» por acumulación; texto libre solo con LLM | 💡 · 🟢 |
+| DJ-C1 | Clasificador local | MediaPipe Tasks Audio + YAMNet (4,13 MB, log-mel interno) | No usar `tflite-task-audio:0.4.4` (jul-2023); minSdk 28 → degradar a heurística en <28; mood = beta | 💡 · 🔴 |
+| DJ-C2 | Versiones/duplicados | Regex Live/Acoustic/Remix + bitrate; reutilizar huella C1/C4 si ya está cableada | Cuarentena/informe, jamás borrado automático (Regla 9) | 💡 · 🟢 |
+| DJ-D1–D3 | Perfil + Radar + Rescate | Room sobre `play_events` (J1/J2), `StatsRepository` (J3); radar solo reporta | Skips con penalización suave; `in_vault` respetado; cola de rescate no bloquea | 💡 · 🟡 |
+| DJ-D4 | Modo Cápsula | ZIP/JSON local con Antes vs Después, playlists DJ, reglas de renombrado, perfil | Reutilizar patrón de backup (A7/F6) sin nube | 💡 · 🟢 |
+| DJ-PACK | Gestor de Pack DJ-LLM | Descarga a `context.filesDir/models/` con progreso, tamaño + SHA-256 y borrado confirmado | Modelo **no quemado en APK**; conservar versión anterior hasta validar | 💡 · 🟡 |
+| DJ-LLM-A/B | LLM descargable | Qwen2.5-1.5B / Gemma 3 1B-it Q4_K_M (~1 GB) → 0.5B (~400 MB) → C | Carga *lazy*, liberar al terminar/segundo plano; JSON estricto en B | 💡 · 🔴 |
+| DJ-V-A–E / STT | Voz | E (silencio) + D (Nota del DJ) + A (stingers) primero; B solo si compila limpio; C desactivada con key del usuario | Regla estricta: 0 % robótica por defecto; push-to-talk o campo de texto, nunca escucha continua | 💡 · 🟡 |
+
+### Hallazgos críticos para DJ IA
+
+1. **MediaPipe Tasks Audio > `tensorflow-lite-task-audio`.** La dependencia `org.tensorflow:tensorflow-lite-task-audio:0.4.4` está estancada desde **12-jul-2023**; la ruta mantenida es `com.google.mediapipe:tasks-audio` con YAMNet oficial (4,13 MB, calcula log-mel internamente). Afecta DJ-C1. Ojo: `tasks-audio` exige **minSdk 28** mientras el APK de referencia declara **minSdk 24** (I6) → degradar a la heurística del Plan C en versiones menores, sin subir `minSdk` sin justificación.
+2. **AcoustID exigirá `user key` desde 1-ene-2027** (error 21 `user_key_required`, headers `Acoustid-App-Key`/`Acoustid-User-Key`). Si DJ IA reutiliza identificación/huella (DJ-C2 o álbumes continuos), el **onboarding de keys del DJ IA** debe soportar pegar la key del usuario antes de esa fecha y guardarla fuera de logs; sin key, seguir con metadata local y Plan C.
+3. **El LLM no se quema en el APK.** Va como Pack DJ-LLM descargable a `context.filesDir/models/`; el APK se mantiene ligero (~19,5 MB según I6). Toda descarga lleva barra de progreso, verificación de tamaño/checksum y botón para eliminar y liberar espacio, con confirmación (Regla 9). Plan C garantiza que la función exista desde el día 1 sin pack.
+4. **PANNs CNN14 LiteRT (162 MB) queda fuera por defecto:** exige GPU delegate (XNNPACK rechaza fp16), log-mel en host y pesos CC-BY-4.0; no confundir con el pack LLM ni incluirlo en la descarga inicial.
+
+Fuente de estos hallazgos: `docs/PLAN_BC_FUNCIONES_DIFICILES.md` (verificado 21-dic-2026).
 
 ---
 

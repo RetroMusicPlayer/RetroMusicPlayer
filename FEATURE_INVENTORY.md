@@ -122,6 +122,73 @@
 | J7 | Baúl privado: almacenamiento, importación, acceso oculto | 🚧 | Capa de datos `vault_items` (MIGRATION_25_26) + `VaultRepository` (copia SAF + sha256) + `VaultPickerFragment` alcanzable. **Fase 2**: reproducción privada, cifrado at-rest, export |
 | J8 | Acceso al baúl: long-press en zona designada (oculto de menús) | ✅ | `action_stats_to_vault` + `setOnLongClickListener` en `view_gesture_zone`. El triple-toque sigue siendo el toggle de modo privado (J5) |
 
+## J. DJ IA (planes A/B/C — detalle en `docs/DJ_IA_PLAN.md`)
+
+> **Dos secciones J:** la sección J anterior («Nuevas funciones — Wrapped + baúl», IDs `J1`–`J8`) se conserva intacta por compatibilidad con referencias ya existentes. Esta sección cubre DJ IA y usa IDs `DJ-*` para evitar colisiones.
+> **Hardware objetivo:** 8 GB de RAM **física** (los +8 GB de swap son solo red de seguridad del SO, **no** RAM de cómputo); ~50 GB libres; offline-first, sin muros de pago ni anuncios.
+> **Estado honesto:** todo 💡 **planeado**. La infraestructura reutilizable ya hecha se indica en «Notas» (`play_events`/`StatsRepository`, `LyricsFragment`/`LrcView`, `TagWriter`, G1), pero **ninguna subfunción DJ IA está implementada**.
+> **Orden de ejecución:** núcleo 100 % en APK → Gestor del LLM → voz. Plan rector: `docs/DJ_IA_PLAN.md`.
+
+### J.LLM — Pack DJ-LLM y arquitectura local
+
+| ID | Función | Descripción | Estado | Principal (Plan A) | Alternativas (Plan B / Plan C) | Notas |
+|---|---|---|---|---|---|---|
+| DJ-PACK | Gestor de Pack DJ-LLM | En Preferencias / DJ IA: «Descargar / Actualizar Pack DJ-LLM» con barra de progreso, verificación de tamaño y checksum, y botón para eliminar y liberar espacio | 💡 | Descarga a `context.filesDir/models/`; temporal + SHA-256; confirmación antes de borrar | B: ofrecer pack 0.5B · C: funcionar sin pack | **El modelo NO va quemado en el APK**; conservar versión anterior hasta validar la nueva (Regla 9) |
+| DJ-LLM-A | LLM local descargable | Qwen2.5-1.5B-Instruct o Gemma 3 1B-it, GGUF Q4_K_M (~1 GB); llama.cpp/JNI o MediaPipe LLM Inference | 💡 | Carga **lazy** bajo demanda: letras, nombres de sesión, explicaciones de mix; liberar memoria al terminar o al pasar a segundo plano | B si poca RAM o falla init nativa · C determinista | Sin red durante el análisis; RAM física, no swap |
+| DJ-LLM-B | LLM 0.5B con JSON estricto | Q4_K_M (~400 MB), prompts ultracortos, salida solo `mood`/`tema` de letras y `título` de playlists | 💡 | Destino automático del fallback por RAM o init | C si el JSON no valida | Nunca mostrar salida sin validar |
+| DJ-LLM-C | Motor determinista embebido | Reglas, plantillas, títulos de sesión, análisis de palabras clave de `.lrc`/`.txt`, transiciones con diccionarios locales + estadísticas de audio | 💡 | Funciona **dentro del APK desde el día 1**, sin pack ni red | A/B se montan encima, no lo reemplazan | Base existente: `LyricUtil` (928 con letra, 383 con SYLT en Music2) |
+
+### J.A — Motor de audio y cabina (A1–A4)
+
+| ID | Función | Descripción | Estado | Principal (Plan A) | Alternativas (Plan B / Plan C) | Notas |
+|---|---|---|---|---|---|---|
+| DJ-A1 | Crossfade fijo/adaptativo | Crossfade con detección de silencios para adaptar la rampa | 💡 | Media3/ExoPlayer doble instancia + rampa | B: `AudioProcessor` custom con *skip silence* · C: `fadeOut`/`fadeIn` básico | C por defecto; A requiere medir RAM real y notificación/MediaSession |
+| DJ-A2 | BPM, key y loudness | BPM, tonalidad y loudness (LUFS/ReplayGain) por pista | 💡 | DSP local ligero en background, guardado en Room al escanear | B: estimar solo primeros/centrales 30–45 s · C: leer BPM/ReplayGain de tags ID3/Vorbis o energía por densidad/pico | Cachear en Room para no recalcular en cada reproducción |
+| DJ-A3 | Regla de álbumes continuos | Desactivar crossfade dentro de álbumes Live/DJ set/conceptual | 💡 | Detectar álbum continuo por heurística | B: flag en Room · C: regla fija por `album`+`disc` | No cortar transiciones ya diseñadas del álbum |
+| DJ-A4 | Silencios e intro/outro | Recorte de silencios y marcadores de intro/outro por umbrales | 💡 | Umbrales + marcadores persistentes editables | B: umbrales automáticos configurables · C: umbral fijo | Marcadores = metadata; **nunca borrar audio** (Regla 9) |
+
+### J.B — Curaduría y listas estilo Spotify DJ (B1–B6)
+
+| ID | Función | Descripción | Estado | Principal (Plan A) | Alternativas (Plan B / Plan C) | Notas |
+|---|---|---|---|---|---|---|
+| DJ-B1 | Sesiones por bloques | Bloques de energía arriba, cierre tranquilo, throwbacks y deep cuts | 💡 | El LLM nombra y justifica cada bloque | B: plantillas ponderadas · C: bloques fijos | C funciona sin pack |
+| DJ-B2 | Smart Mixes | Mezclas por género, década, BPM, idioma y mood (gym, madrugada, enfoque, fiesta) | 💡 | Similitud audio + tags + letras | B: scoring ponderado género/BPM/año/artista/idioma · C: filtros duros | B es el equilibrio con metadata incompleta |
+| DJ-B3 | Recomendaciones offline | Similitud sin red | 💡 | Vectores audio+tags+letras con coseno en Room | B: scoring ponderado · C: aleatorio inteligente anti-fatiga | Todo local; sin llamadas externas |
+| DJ-B4 | Reglas anti-fatiga | No repetir artista/álbum seguido; balancear duración | 💡 | Modelo con decaimiento temporal | B: reglas explícitas · C: ventana deslizante | Filtro final siempre activo, no opcional |
+| DJ-B5 | Controles en vivo | «Más energía», «Baja el ritmo», «Cambia de vibra», «Siguiente bloque» | 💡 | Interpretar lenguaje natural con LLM local | B/C: los cuatro botones con efectos deterministas | Botones existen sin pack; el texto libre es extra |
+| DJ-B6 | Curaduría temporal | Sesiones de duración exacta (ej. «45 min para correr») y por momento del día | 💡 | LLM arma sesión con narrativa | B: planificador duración+momento · C: corte por duración acumulada | Gate: duración objetivo cumplida |
+
+### J.C — Análisis de géneros y letras (C1–C2)
+
+| ID | Función | Descripción | Estado | Principal (Plan A) | Alternativas (Plan B / Plan C) | Notas |
+|---|---|---|---|---|---|---|
+| DJ-C1 | Clasificador local | Género/mood a partir de título, artista, letra y audio | 💡 | Modelo ONNX/TFLite liviano: **MediaPipe Tasks Audio + YAMNet** | B: LLM local descargado (título+artista+letra) · C: heurística offline con tags+BPM+diccionario | **No usar `tensorflow-lite-task-audio`** (estancado jul-2023); `tasks-audio` exige minSdk 28 vs minSdk 24 actual → degradar a C en <28. Mood = beta (AudioSet ≠ géneros) |
+| DJ-C2 | Versiones y duplicados | Detectar Live/Acoustic/Remix y duplicados con distinto bitrate | 💡 | Clustering por similitud de audio (reutiliza huella C1/C4 del mapa) | B: reglas título+duración+bitrate · C: regex de versión + bitrate | Duplicados a cuarentena/informe; nunca borrado automático (Regla 9) |
+
+### J.D — Perfil, radar de salud y respaldo (D1–D4)
+
+| ID | Función | Descripción | Estado | Principal (Plan A) | Alternativas (Plan B / Plan C) | Notas |
+|---|---|---|---|---|---|---|
+| DJ-D1 | Perfil de gustos local | Reproducciones, skips rápidos con penalización suave, favoritos, horarios, rachas | 💡 | Pesos aprendidos localmente | B: tablas Room sobre eventos · C: contadores simples | Reutiliza `play_events` (J1), `PlayEventRecorder` (J2), `StatsRepository` (J3); respeta `in_vault` (Regla 8) |
+| DJ-D2 | Radar de salud de biblioteca | Detectar sin portada HD, sin `.lrc`/`.txt`, bitrate bajo, nombres sucios (`%20`, `[320K]`) y archivos dañados | 💡 | Score global priorizado | B: lista por categorías · C: escaneo que solo reporta | **Solo lectura**: 1126/1270 con portada, 841 ≥1000 px, 928 con letra, 383 con SYLT |
+| DJ-D3 | Sesión de rescate | Sesión útil mientras el usuario corrige el radar | 💡 | Generada automáticamente | B: cola guiada · C: cola manual por severidad | No bloquear la reproducción normal |
+| DJ-D4 | Modo Cápsula | Exportar/importar ZIP/JSON local: historial **Antes vs Después**, playlists DJ, reglas de renombrado y perfil de gustos | 💡 | ZIP con JSON y diffs explicados | B: ZIP/JSON local completo · C: JSON mínimo | Sin nube; si incluye baúl aplica Regla 8 |
+
+### J.V — Módulo de voz (A–E) y STT
+
+**Regla estricta:** prohibida voz robótica por defecto; si suena robótica o tarda → **silencio total** + subtítulo discreto opcional. Selector arranca en **Apagado**.
+
+| ID | Función | Descripción | Estado | Detalle | Notas |
+|---|---|---|---|---|---|
+| DJ-V-A | Stingers pregrabados | Locuciones cortas en caché local | 💡 | 0 latencia, offline, 0 % robótico | Primera opción si se quiere audio |
+| DJ-V-B | TTS neuronal local | Piper/Kokoro cuantizado ONNX | 💡 | Solo si **compila limpio** y no retrasa la build | Fallback: silencio; no bloquear la build |
+| DJ-V-C | ElevenLabs API | API de nube **opcional y DESACTIVADA por defecto** | 💡 | Solo con **API Key del usuario en Preferencias**, cachear audio, **nunca hardcodear** | Opt-in explícito; red y costo bajo responsabilidad del usuario |
+| DJ-V-D | Nota del DJ | Subtítulos / tarjeta en cápsula esmerilada estilo iOS, sin audio | 💡 | 0 latencia, sin síntesis | Activa en lugar de voz |
+| DJ-V-E | Silencio puro | Sin audio, con *ducking* preparado | 💡 | Selector en **Apagado por defecto** | Estado inicial del módulo |
+| DJ-V-STT | STT opcional | Push-to-talk manual para «más energía», «cambia de vibra», «siguiente bloque» | 💡 | **Nunca escucha continua**; si no hay STT offline confiable, campo de texto rápido | Atajo de DJ-B5, no dependencia |
+
+**Referencia completa:** `docs/DJ_IA_PLAN.md` (matrices A/B/C por bloque, riesgos, roadmap «núcleo en APK → LLM → voz» y criterios de verificación).
+
 ## Referencia APK — AutomaTag (Automatic Tag Editor)
 
 - APK: `/public/projects/TagFlow/AutomaTag.apk (2)` — package `com.fillobotto.mp3tagger`, v2.2.4.16 (771), minSdk 19, targetSdk 34.

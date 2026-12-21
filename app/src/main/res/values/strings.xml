@@ -554,4 +554,20 @@
     <string name="vault_pick_files">Elegir archivos</string>
     <string name="vault_confirm_note">El baúl es privado: solo vos podés ver sus canciones</string>
     <string name="vault_added_files">%1$d archivos agregados al baúl</string>
+
+    <!-- C1 — identificación por huella acústica (AcoustID) -->
+    <string name="action_identify">Identificar canción</string>
+    <string name="identify_title">Identificar por huella</string>
+    <string name="identify_working">Calculando huella y buscando coincidencias…</string>
+    <string name="identify_configure_title">Claves de AcoustID</string>
+    <string name="identify_configure_note">Se guardan solo en este dispositivo. Nunca se envían a nuestro servidor ni se incluyen en el código.</string>
+    <string name="identify_app_key">Clave de aplicación</string>
+    <string name="identify_user_key">Clave de usuario</string>
+    <string name="identify_not_configured">Configurá tus claves de AcoustID desde el menú ⋮ para identificar canciones.</string>
+    <string name="identify_keys_saved">Claves guardadas en este dispositivo. Probá identificar de nuevo desde ⋮.</string>
+    <string name="identify_no_match">No se encontró coincidencia.</string>
+    <string name="identify_result"> coincidence: %1$s — %2$s (%3$d%%) </string>
+    <string name="identify_apply">Aplicar a los campos</string>
+    <string name="identify_applied">Datos aplicados. Revisalos y guardá.</string>
+    <string name="identify_error">No se pudo identificar: %1$s</string>
 </resources>
