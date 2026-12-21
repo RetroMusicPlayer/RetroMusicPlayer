@@ -589,4 +589,30 @@
     <string name="dj_ia_pack_deleted">Pack eliminado. Modo determinista activo.</string>
     <string name="dj_ia_low_ram">Memoria disponible insuficiente: se usa el modo determinista.</string>
     <string name="dj_ia_engine_note">El DJ analiza tus letras y tus hábitos solo en este dispositivo. Nada se sube a la nube.</string>
+
+    <!-- A4/B3/A5 — búsqueda online de metadatos, letras y portadas -->
+    <string name="action_metadata">Buscar metadatos</string>
+    <string name="metadata_title">Metadatos online</string>
+    <string name="metadata_working">Buscando en MusicBrainz, LRCLIB y las galerías de portadas…</string>
+    <string name="metadata_no_match">No se encontró nada para esta canción.</string>
+    <string name="metadata_no_title">Escribí primero el título de la canción.</string>
+    <string name="metadata_result">Encontrado en %1$s: %2$s — %3$s</string>
+    <string name="metadata_apply">Aplicar metadatos</string>
+    <string name="metadata_applied">Metadatos y letra aplicados. Revisalos y guardá.</string>
+    <string name="metadata_applied_no_lyrics">Metadatos aplicados. No se encontró letra.</string>
+    <string name="metadata_error">No se pudo buscar: %1$s</string>
+    <string name="metadata_lyrics_found">Letra %1$s encontrada.</string>
+    <string name="metadata_lyrics_synced">sincronizada</string>
+    <string name="metadata_lyrics_plain">común</string>
+    <string name="metadata_cover_found">Portada encontrada (se aplicará al guardar).</string>
+
+    <!-- DJ IA — análisis con el modelo local -->
+    <string name="action_dj_analyze">Analizar con DJ IA</string>
+    <string name="dj_analyze_working">Analizando con el DJ…</string>
+    <string name="dj_analyze_result">Vibra: %1$s\nTema: %2$s\nSugerencia: %3$s</string>
+    <string name="dj_analyze_source_llm">Analizado por el Pack DJ-LLM, en este dispositivo.</string>
+    <string name="dj_analyze_source_deterministic">Modo determinista: instalá el Pack DJ-LLM en Ajustes → DJ IA para un análisis más fino.</string>
+    <string name="dj_analyze_no_lyrics">Sin letra en el archivo: se analizó solo el título.</string>
+    <string name="dj_analyze_apply_genre">Usar el género sugerido</string>
+    <string name="dj_analyze_genre_applied">Género aplicado.</string>
 </resources>

@@ -21,6 +21,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.Drawable
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -34,6 +35,10 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.repository.IdentifyRepository
 import code.name.monkey.retromusic.repository.IdentifiedTrack
+import code.name.monkey.retromusic.repository.MetadataRepository
+import code.name.monkey.retromusic.repository.TrackMetadata
+import code.name.monkey.retromusic.service.djia.LlmDjAdapter
+import code.name.monkey.retromusic.service.djia.LlmInsight
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.appthemehelper.util.MaterialValueHelper
 import code.name.monkey.retromusic.R
@@ -68,6 +73,8 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
     private val songRepository by inject<SongRepository>()
     private val identifyRepository by inject<IdentifyRepository>()
     private val identifyKeys by inject<IdentifyKeyProvider>()
+    private val metadataRepository by inject<MetadataRepository>()
+    private val djAdapter by inject<LlmDjAdapter>()
 
     private var albumArtBitmap: Bitmap? = null
     private var deleteAlbumArt: Boolean = false
@@ -230,6 +237,14 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 startIdentification()
                 true
             }
+            R.id.action_metadata -> {
+                startMetadataSearch()
+                true
+            }
+            R.id.action_dj_analyze -> {
+                startDjAnalyze()
+                true
+            }
             else -> super.onOptionsItemSelected(item)
         }
     }
@@ -306,6 +321,203 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 track.year?.let { binding.yearText.setText(it.toString()) }
                 dataChanged()
                 showToast(R.string.identify_applied, Toast.LENGTH_SHORT)
+            }
+            .show()
+            .colorButtons()
+    }
+
+    // ---------- A4/B3/A5: metadatos, letra y portada online ----------
+
+    /**
+     * Busca la canción en MusicBrainz, baja la letra de LRCLIB y valida una portada
+     * (Cover Art Archive → Deezer → iTunes). Todo en una sola pasada: el usuario
+     * no debería tener que lanzar tres búsquedas para completar una carpeta.
+     */
+    private fun startMetadataSearch() {
+        val title = binding.songText.text.toString().trim()
+        val artist = binding.artistText.text.toString().trim()
+        if (title.isEmpty()) {
+            showToast(R.string.metadata_no_title, Toast.LENGTH_SHORT)
+            return
+        }
+        val progress = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.metadata_title)
+            .setMessage(R.string.metadata_working)
+            .setCancelable(false)
+            .show()
+            .colorButtons()
+        val duration = currentDurationSeconds()
+        lifecycleScope.launch {
+            val found = metadataRepository.searchByText(title, artist, duration)
+            if (found == null) {
+                progress.dismiss()
+                showToast(R.string.metadata_no_match, Toast.LENGTH_LONG)
+                return@launch
+            }
+            // La letra se pide acá y no en el diálogo: así el usuario decide una sola vez.
+            val lyrics = metadataRepository.fetchLyrics(
+                found.title ?: title,
+                found.artist ?: artist,
+                found.album,
+                duration
+            )
+            progress.dismiss()
+            showMetadataDialog(found, lyrics)
+        }
+    }
+
+    private fun showMetadataDialog(metadata: TrackMetadata, lyrics: Pair<String, Boolean>?) {
+        val foundTitle = metadata.title ?: "?"
+        val foundArtist = metadata.artist ?: "?"
+        val foundAlbum = metadata.album ?: "?"
+        val lyricsInfo = lyrics?.let { (_, synced) ->
+            val kind = if (synced) R.string.metadata_lyrics_synced else R.string.metadata_lyrics_plain
+            "\n" + getString(R.string.metadata_lyrics_found, getString(kind))
+        } ?: ""
+        val coverInfo = if (metadata.coverUrl != null) {
+            "\n" + getString(R.string.metadata_cover_found)
+        } else {
+            ""
+        }
+        val message = getString(
+            R.string.metadata_result,
+            metadata.source,
+            foundArtist,
+            foundAlbum
+        ) + "\n$foundTitle$lyricsInfo$coverInfo"
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.metadata_title)
+            .setMessage(message)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.metadata_apply) { _, _ ->
+                applyMetadata(metadata, lyrics)
+            }
+            .show()
+            .colorButtons()
+    }
+
+    /** Llena los campos del editor, la letra y la portada. No guarda: el usuario decide. */
+    private fun applyMetadata(metadata: TrackMetadata, lyrics: Pair<String, Boolean>?) {
+        metadata.title?.let { binding.songText.setText(it) }
+        metadata.artist?.let { binding.artistText.setText(it) }
+        metadata.album?.let { binding.albumText.setText(it) }
+        metadata.genre?.let { binding.genreText.setText(it) }
+        metadata.year?.let { binding.yearText.setText(it.toString()) }
+        lyrics?.let { (text, _) ->
+            // LRCLIB ya devuelve el texto tal cual va al tag (LRC si es sincronizada).
+            binding.lyricsText.setText(text)
+        }
+        metadata.coverUrl?.let { loadCoverOnline(it) }
+        dataChanged()
+        showToast(
+            if (lyrics != null) R.string.metadata_applied else R.string.metadata_applied_no_lyrics,
+            Toast.LENGTH_LONG
+        )
+    }
+
+    /** Carga la portada online con el mismo pipeline del editor (Glide + paleta). */
+    private fun loadCoverOnline(url: String) {
+        Glide.with(this@SongTagEditorActivity)
+            .asBitmapPalette()
+            .load(url)
+            .diskCacheStrategy(DiskCacheStrategy.NONE)
+            .skipMemoryCache(true)
+            .into(object : ImageViewTarget<BitmapPaletteWrapper>(binding.editorImage) {
+                override fun onResourceReady(
+                    resource: BitmapPaletteWrapper,
+                    transition: Transition<in BitmapPaletteWrapper>?
+                ) {
+                    albumArtBitmap = resource.bitmap?.let { ImageUtil.resizeBitmap(it, 2048) }
+                    setImageBitmap(
+                        albumArtBitmap,
+                        RetroColorUtil.getColor(resource.palette, defaultFooterColor())
+                    )
+                    deleteAlbumArt = false
+                    dataChanged()
+                }
+
+                override fun onLoadFailed(errorDrawable: Drawable?) {
+                    super.onLoadFailed(errorDrawable)
+                    // Una portada que no carga no invalida los metadatos ya aplicados.
+                }
+
+                override fun setResource(resource: BitmapPaletteWrapper?) {}
+            })
+    }
+
+    /** Duración real del archivo, para desambiguar en MusicBrainz y LRCLIB. */
+    private fun currentDurationSeconds(): Int? {
+        val path = currentSongPath() ?: return null
+        var retriever: MediaMetadataRetriever? = null
+        return try {
+            retriever = MediaMetadataRetriever()
+            retriever.setDataSource(path)
+            val millis = retriever
+                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toIntOrNull()
+            if (millis != null && millis > 0) millis / 1000 else null
+        } catch (e: Exception) {
+            null
+        } finally {
+            try {
+                retriever?.release()
+            } catch (e: Exception) {
+                // Liberar nunca debe romper el editor.
+            }
+        }
+    }
+
+    // ---------- DJ IA: análisis con el pack local ----------
+
+    /**
+     * Analiza la letra y el título con el Pack DJ-LLM si está instalado. Si no lo
+     * está (o falta RAM), [LlmDjAdapter] degrada solo al motor determinista y lo
+     * avisa en `source`, así el usuario sabe por qué el análisis es más burdo.
+     */
+    private fun startDjAnalyze() {
+        val title = binding.songText.text.toString().trim()
+        val songLyrics = lyrics ?: ""
+        if (title.isEmpty() && songLyrics.isBlank()) {
+            showToast(R.string.identify_no_match, Toast.LENGTH_SHORT)
+            return
+        }
+        val progress = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.action_dj_analyze)
+            .setMessage(R.string.dj_analyze_working)
+            .setCancelable(false)
+            .show()
+            .colorButtons()
+        lifecycleScope.launch {
+            val insight = djAdapter.analyze(songLyrics, title)
+            progress.dismiss()
+            showDjResult(insight, songLyrics.isBlank())
+        }
+    }
+
+    private fun showDjResult(insight: LlmInsight, withoutLyrics: Boolean) {
+        val sourceNote = if (insight.source == "llm") {
+            getString(R.string.dj_analyze_source_llm)
+        } else {
+            getString(R.string.dj_analyze_source_deterministic)
+        }
+        val lyricsNote = if (withoutLyrics) {
+            "\n" + getString(R.string.dj_analyze_no_lyrics)
+        } else {
+            ""
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.action_dj_analyze)
+            .setMessage(
+                getString(R.string.dj_analyze_result, insight.mood, insight.theme, insight.title) +
+                    lyricsNote + "\n$sourceNote"
+            )
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.dj_analyze_apply_genre) { _, _ ->
+                // El tema detectado es corto (2 palabras): sirve como género aproximado.
+                binding.genreText.setText(insight.theme)
+                dataChanged()
+                showToast(R.string.dj_analyze_genre_applied, Toast.LENGTH_SHORT)
             }
             .show()
             .colorButtons()

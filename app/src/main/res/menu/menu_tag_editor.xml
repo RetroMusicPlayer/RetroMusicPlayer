@@ -19,4 +19,17 @@
         android:icon="@drawable/ic_search"
         android:title="@string/action_identify"
         app:showAsAction="ifRoom" />
+    <!-- A4/B3/A5: metadatos + letra + portada online. Va al overflow para no
+         desbordar la barra en pantallas chicas (identify ya usa ifRoom). -->
+    <item
+        android:id="@+id/action_metadata"
+        android:icon="@drawable/ic_website"
+        android:title="@string/action_metadata"
+        app:showAsAction="never" />
+    <!-- DJ IA: análisis con el pack local; también en el overflow. -->
+    <item
+        android:id="@+id/action_dj_analyze"
+        android:icon="@drawable/ic_dashboard"
+        android:title="@string/action_dj_analyze"
+        app:showAsAction="never" />
 </menu>

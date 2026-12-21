@@ -78,6 +78,24 @@ Antes de codificar, definir el alcance completo de la función: casos de uso, da
 
 ---
 
+### Regla 12 — Nada se queda a medias ni como "esqueletos"
+
+Una función se considera **terminada** solo cuando el usuario puede usarla de punta a punta, no
+cuando existe el código que la hace posible. Está prohibido dejar:
+
+- un repositorio/servicio escrito **sin el botón o la pantalla que lo dispara**;
+- un modelo o dataset con la lógica de carga pero **sin el descargador** que lo trae al dispositivo;
+- una entidad de Room o un `DataSource` **sin la ruta de UI** que los usa;
+- un `TODO`/placeholder que el usuario vea o pueda chocar con él.
+
+Antes de dar una tanda por cerrada, revisar la columna "Estado" de `FEATURE_INVENTORY.md`: si algo
+pasó de 💡/📐 a "código escrito", **hay que llegar a ✅ cableado** en la misma tanda o anotar
+explícitamente el bloque restante como la siguiente tarea obligatoria, no como opción.
+
+Motivo: en la tanda del 21-dic-2026 quedaron A4/B3/A5 (motor de metadatos/letras/portadas) y C2
+(clasificador YAMNet) escritos pero sin botón ni descargador de modelo, o sea inutilizables por el
+usuario. Se corrigió cableando A4/B3/A5 y agregando el descargador de C2.
+
 ## 2. Reglas técnicas heredadas del repo (`AGENTS.md`)
 
 - Usar el Gradle wrapper (`./gradlew`), nunca un Gradle global.
