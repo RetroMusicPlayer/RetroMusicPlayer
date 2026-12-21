@@ -22,11 +22,14 @@ import code.name.monkey.retromusic.fragments.artists.ArtistDetailsViewModel
 import code.name.monkey.retromusic.fragments.genres.GenreDetailsViewModel
 import code.name.monkey.retromusic.fragments.playlists.PlaylistDetailsViewModel
 import code.name.monkey.retromusic.model.Genre
+import code.name.monkey.retromusic.network.AcoustidService
+import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.network.provideDefaultCache
 import code.name.monkey.retromusic.network.provideLastFmRest
 import code.name.monkey.retromusic.network.provideLastFmRetrofit
 import code.name.monkey.retromusic.network.provideOkHttp
 import code.name.monkey.retromusic.repository.*
+import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.bind
@@ -46,6 +49,10 @@ val networkModule = module {
     single {
         provideLastFmRest(get())
     }
+    // C1 — identificación por huella (clientes propios: timeouts distintos a Last.fm).
+    single { AcoustidService() }
+    single { MusicBrainzService() }
+    single { IdentifyKeyProvider(androidContext()) }
 }
 
 private val roomModule = module {
@@ -178,6 +185,10 @@ private val dataModule = module {
 
     single {
         StatsRepository(get<PlayEventDao>())
+    }
+
+    single {
+        IdentifyRepository(get(), get(), get())
     }
 }
 

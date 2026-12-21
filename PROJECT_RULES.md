@@ -65,11 +65,16 @@ Antes de codificar, definir el alcance completo de la función: casos de uso, da
 - Operaciones destructivas requieren confirmación explícita y backup previo.
 - Respetar el trabajo ya hecho en Music2.
 
-### Regla 10 — Verificar antes de declarar “hecho”
+### Regla 10 — Verificar antes de declarar "hecho"
 - Compilar (local o CI) y correr lint cuando se toque código.
 - Para cambios de datos, migración Room probada y reversible.
 - Para funciones de red, probar rate limits, timeouts y modo offline.
 - Documentar comandos, exit codes y riesgos.
+
+### Regla 11 — Continuidad sin pausa (no frenar a preguntar)
+- **Continuar siempre con lo que falte, sin detenerte a preguntar**, siguiendo el orden por importancia o por complejidad.
+- Las dudas se resuelven con la mejor decisión justificada y se anotan en el inventario/mapa; **no bloquean el avance**.
+- Único matiz (convive con la Regla 9): se consulta recién ante una acción destructiva/irreversible o un riesgo de seguridad real (credenciales, borrado de datos del usuario). El resto se decide y se ejecuta.
 
 ---
 
