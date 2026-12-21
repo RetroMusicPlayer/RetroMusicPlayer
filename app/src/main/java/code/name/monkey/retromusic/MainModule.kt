@@ -39,6 +39,7 @@ import code.name.monkey.retromusic.repository.*
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackManager
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
+import code.name.monkey.retromusic.service.identify.FingerprintService
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import org.koin.android.ext.koin.androidContext
@@ -242,6 +243,20 @@ private val dataModule = module {
     single {
         IdentifyRepository(get(), get(), get())
     }
+
+    // C4 — deduplicación por huella acústica (Hamming).
+    single {
+        DuplicateScanRepository(
+            androidContext(),
+            get<SongRepository>(),
+            FingerprintService
+        )
+    }
+
+    // H3 — renombrado de archivos por patrón.
+    single {
+        RealRenameService(androidContext())
+    } bind RenameService::class
 
     // E2/E3/E4 — scrobbling: filtro de eventos, cola offline persistente y orquestador.
     // La cola vive en un JSON de filesDir (no en Room) a propósito: es chica y efímera,

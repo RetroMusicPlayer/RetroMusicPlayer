@@ -730,4 +730,47 @@
     <string name="batch_tag_nothing_to_undo">No hay nada que deshacer.</string>
 
     <string name="action_batch_tag_editor">Editar tags de varios</string>
+
+    <!-- C4 — Duplicados por huella acústica -->
+    <string name="duplicate_scan_title">Duplicados por huella acústica</string>
+    <string name="duplicate_scan_button">Escanear duplicados</string>
+    <string name="duplicate_scan_cancel">Cancelar escaneo</string>
+    <string name="duplicate_scan_progress">Escaneando %1$d de %2$d canciones…</string>
+    <string name="duplicate_scan_done">Escaneo completo: %1$d grupos de duplicados encontrados</string>
+    <string name="duplicate_scan_none">No se encontraron duplicados por huella acústica.</string>
+    <string name="duplicate_group_representative">Referente</string>
+    <string name="duplicate_group_member">Copia</string>
+    <string name="duplicate_group_similarity">Similitud: %.0f%%</string>
+    <string name="duplicate_threshold_title">Umbral de Hamming</string>
+    <string name="duplicate_threshold_summary">0.30 = estricto (solo iguales); 0.50 = permisivo (incluye versiones en vivo)</string>
+    <string name="duplicate_no_fingerprint">No se pudo calcular la huella de este archivo</string>
+    <string name="duplicate_cancelled">Escaneo cancelado por el usuario</string>
+    <string name="duplicate_fpcalc_unavailable">Librería de huella acústica no disponible en este dispositivo</string>
+
+    <!-- H3 — Renombrado de archivos por patrón -->
+    <string name="rename_title">Renombrar archivos</string>
+    <string name="rename_pattern_hint">Patrón (ej. {artista} - {título})</string>
+    <string name="rename_folder">Carpeta</string>
+    <string name="rename_apply">Aplicar renombrado</string>
+    <string name="rename_no_songs">No hay canciones para renombrar.</string>
+    <string name="rename_empty">Selecciona canciones y un patrón para ver el preview.</string>
+    <string name="rename_status_ok">Listo</string>
+    <string name="rename_status_same">Sin cambios</string>
+    <string name="rename_status_collision">Omitido: %s</string>
+    <string name="rename_status_vault">Baúl privado (no se toca)</string>
+    <string name="rename_status_readonly">Solo lectura</string>
+    <string name="rename_status_error">Error: %s</string>
+    <string name="rename_apply_button">Aplicar (%1$d de %2$d)</string>
+    <string name="rename_confirm_title">¿Renombrar archivos?</string>
+    <string name="rename_confirm_message">Se renombrarán %d archivo(s). ¿Continuar?</string>
+    <string name="rename_result_renamed">%d renombrado(s)</string>
+    <string name="rename_result_skipped">%d omitido(s)</string>
+    <string name="rename_result_errors">%d error(es)</string>
+    <string name="rename_nothing_to_do">No hubo cambios que aplicar.</string>
+    <string name="rename_error_general">Ocurrió un error al renombrar.</string>
+
+    <!-- D2/D3 — géneros y emociones en stats -->
+    <string name="stats_top_genres">Top géneros</string>
+    <string name="stats_emotions_title">Emociones</string>
+    <string name="stats_emotions_empty">No hay emociones para mostrar en este período.</string>
 </resources>
