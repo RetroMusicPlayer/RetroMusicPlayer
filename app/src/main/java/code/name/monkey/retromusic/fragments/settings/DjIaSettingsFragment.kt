@@ -15,6 +15,7 @@
 package code.name.monkey.retromusic.fragments.settings
 
 import android.app.Dialog
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.widget.ProgressBar
@@ -66,8 +67,12 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     /** Posts al hilo principal: el progreso llega desde Dispatchers.IO. */
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    override fun invalidateSettings() {
+    /** Igual que el resto de pantallas de settings del proyecto: carga el XML acá. */
+    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.pref_dj_ia)
+    }
+
+    override fun invalidateSettings() {
         updatePackStatus()
 
         findPreference<Preference>(KEY_STATUS)?.isSelectable = false
