@@ -99,8 +99,9 @@
 
 | ID | Función | Estado | Notas |
 |---|---|---|---|
-| I1 | Build en CI (GitHub Actions) | ✅ | Workflow del repo |
+| I1 | Build en CI (GitHub Actions) | ✅ | `FisioMirror/RetroMusicPlayer` fork. Workflow `build-apk.yml` → `app:assembleNormalDebug` |
 | I2 | Build local aarch64 | ⛔ | `aapt2` x86-64; JDK 21 y SDK 36 ausentes |
+| I6 | **APK generado** | ✅ | `app-normal-debug.apk` (~19.5 MB, firmado v2/v3, minSdk 24). Run 50802865421 SUCCESS. En `/public/projects/RetroMusicPlayer-APK/` |
 | I3 | Tests | 💡 | El repo no trae suite |
 | I4 | Rate limiter HTTP | 📐 | AcoustID 3/s, MB 1/s, LRCLIB ~45/min |
 | I5 | Cache de metadata/portadas | 💡 | Coil + disco con TTL |

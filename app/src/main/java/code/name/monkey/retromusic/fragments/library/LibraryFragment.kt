@@ -106,6 +106,11 @@ class LibraryFragment : AbsMainActivityFragment(R.layout.fragment_library) {
                 null,
                 navOptions
             )
+            R.id.action_stats -> findNavController().navigate(
+                R.id.stats_fragment,
+                null,
+                navOptions
+            )
             R.id.action_import_playlist -> ImportPlaylistDialog().show(
                 childFragmentManager,
                 "ImportPlaylist"

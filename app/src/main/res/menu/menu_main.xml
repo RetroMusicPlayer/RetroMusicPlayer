@@ -86,6 +86,12 @@
         <menu></menu>
     </item>
     <item
+        android:orderInCategory="9"
+        android:id="@+id/action_stats"
+        android:icon="@drawable/ic_dashboard"
+        android:title="@string/stats_title"
+        app:showAsAction="never" />
+    <item
         android:orderInCategory="10"
         android:id="@+id/action_settings"
         android:icon="@drawable/ic_settings"

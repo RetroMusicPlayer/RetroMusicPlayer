@@ -203,6 +203,11 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
                 null,
                 navOptions
             )
+            R.id.action_stats -> findNavController().navigate(
+                R.id.stats_fragment,
+                null,
+                navOptions
+            )
             R.id.action_import_playlist -> ImportPlaylistDialog().show(
                 childFragmentManager,
                 "ImportPlaylist"
