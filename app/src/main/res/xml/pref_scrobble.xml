@@ -41,13 +41,13 @@
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
             android:key="scrobble_lfm_api_key"
             android:layout="@layout/list_item_view"
-            android:summary="@string/scrobble_lfm_api_key_summary"
+            android:summary="@string/scrobble_lastfm_api_key_summary"
             android:title="@string/scrobble_lastfm_api_key" />
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
             android:key="scrobble_lfm_api_secret"
             android:layout="@layout/list_item_view"
-            android:summary="@string/scrobble_lfm_api_secret_summary"
+            android:summary="@string/scrobble_lastfm_api_secret_summary"
             android:title="@string/scrobble_lastfm_api_secret" />
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
