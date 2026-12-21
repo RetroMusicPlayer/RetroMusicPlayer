@@ -80,3 +80,37 @@ val MIGRATION_25_26 = object : Migration(25, 26) {
         )
     }
 }
+
+/**
+ * DJ IA (fase 0, Plan C): tabla `dj_audio_features` con features calculadas localmente.
+ * No depende de modelos descargables; si faltan valores el motor usa heurísticas.
+ */
+val MIGRATION_26_27 = object : Migration(26, 27) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `dj_audio_features` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `song_id` INTEGER NOT NULL,
+                `bpm` INTEGER NOT NULL,
+                `key` TEXT NOT NULL,
+                `loudness` REAL NOT NULL,
+                `energy` REAL NOT NULL,
+                `mood` TEXT NOT NULL,
+                `genre` TEXT NOT NULL,
+                `source` TEXT NOT NULL,
+                `analyzed_at` INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        database.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_dj_audio_features_song_id` ON `dj_audio_features` (`song_id`)"
+        )
+        database.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_dj_audio_features_energy` ON `dj_audio_features` (`energy`)"
+        )
+        database.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_dj_audio_features_bpm` ON `dj_audio_features` (`bpm`)"
+        )
+    }
+}

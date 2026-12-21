@@ -12,15 +12,15 @@
 
 DJ IA es un copiloto de escucha **local**: arma sesiones con intención (subida de energía, cierre tranquilo, throwbacks, deep cuts), explica por qué mezcla lo que mezcla y puede «hablar» sin sonar robótico. offline-first, sin muros de pago, sin anuncios y sin telemetría.
 
-Tres decisiones rectoras:
+Tres decisiones rectoras (**corregidas 21-dic-2026 según la dirección del usuario: el LLM es la idea principal, no el determinista**):
 
-1. **El núcleo corre dentro del APK desde el día 1** (Plan C determinista: Room, escaneo, tags, reglas, diccionarios y estadísticas de audio). Ninguna función crítica depende de descargas ni de red.
-2. **El LLM nunca va quemado en el APK.** Se descarga como «Pack DJ-LLM» a `context.filesDir/models/`, se carga de forma *lazy* solo cuando se pide análisis de letras, nombre de sesión o explicación de mix, y se libera de memoria al terminar o al pasar a segundo plano. Si falla o hay poca RAM, degrada a 0.5B y luego al Plan C sin interrumpir la escucha.
+1. **El LLM local descargable es el Plan A y el eje de DJ IA.** Es el cerebro que analiza letras, nombra sesiones con intención y explica por qué mezcla lo que mezcla. Se descarga como «Pack DJ-LLM» a `context.filesDir/models/`, se carga de forma *lazy* solo cuando se pide análisis de letras, nombre de sesión o explicación de mix, y se libera de memoria al terminar o al pasar a segundo plano. **El modelo NUNCA va quemado en el APK.**
+2. **El Plan C determinista es el fallback, no el objetivo.** Room, escaneo, tags, reglas, diccionarios y estadísticas de audio viven dentro del APK y funcionan desde el día 1, pero solo como red de seguridad: entran en acción cuando el Pack no está descargado, hay poca RAM (<2500 MB físicos) o falla la inicialización nativa. Cascada real: **A (1.5B) → B (0.5B Q4_K_M, JSON estricto) → C (determinista)**, sin interrumpir la escucha.
 3. **La voz es opcional y silenciosa por defecto.** Se empieza por stingers en caché, subtítulos y silencio (A/D/E); TTS neuronal solo si compila limpio y no retrasa la build; la API de nube queda desactivada, con key del usuario en Preferencias y jamás hardcodeada.
 
 **Hardware objetivo (según especificación):** 8 GB de RAM **física**; los +8 GB de swap son **solo red de seguridad del sistema operativo, no RAM real de cómputo** — el dimensionamiento se hace contra los 8 GB físicos. ~50 GB de almacenamiento libre, de los cuales se reserva holgura para el pack (~1 GB en Plan A, ~400 MB en Plan B). En dispositivos con menos RAM el gestor debe degradar automáticamente a Plan B/C (Regla 7: no romper lo que ya funciona).
 
-**Consecuencia práctica del orden:** la sección 4 manda construir primero el núcleo 100 % local, después el Gestor de Descarga del LLM (con Plan C ya funcionando) y por último la voz. No se pospone el núcleo esperando a que el LLM «esté listo».
+**Consecuencia práctica del orden (corregida):** el **Gestor de Pack DJ-LLM y el adaptador LLM son la prioridad**; el núcleo determinista se construye apenas antes/ex simultaneous como respaldo, no como meta. Orden efectivo: (1) contrato de datos + motor determinista mínimo que garantiza que nada se rompe, (2) **Gestor de Descarga + adaptador LLM (Plan A/B) — eje del trabajo**, (3) voz A/D/E. El determinista NO se presenta al usuario como «el DJ IA»: es el modo silencioso automático cuando el pack no está instalado.
 
 ---
 
@@ -30,7 +30,7 @@ Leyenda: A = solución ambiciosa · B = alternativa intermedia · C = mínimo ga
 
 | Función | Plan A | Plan B | Plan C | Recomendación |
 |---|---|---|---|---|
-| **Pack LLM** (DJ-LLM) | GGUF Qwen2.5-1.5B-Instruct o Gemma 3 1B-it, Q4_K_M (~1 GB), llama.cpp/JNI o MediaPipe LLM Inference | 0.5B Q4_K_M (~400 MB), prompts ultracortos con JSON estricto | Motor determinista embebido (reglas, plantillas, `.lrc`/`.txt`, diccionarios + estadísticas) | **C desde el día 1; A descargable; B como fallback de RAM/init** |
+| **Pack LLM** (DJ-LLM) | GGUF Qwen2.5-1.5B-Instruct o Gemma 3 1B-it, Q4_K_M (~1 GB), llama.cpp/JNI o MediaPipe LLM Inference | 0.5B Q4_K_M (~400 MB), prompts ultracortos con JSON estricto | Motor determinista embebido (reglas, plantillas, `.lrc`/`.txt`, diccionarios + estadísticas) | **A principal; B fallback de RAM/init; C solo red de seguridad (no la meta)** |
 | **A1** Crossfade | Media3/ExoPlayer doble instancia + rampa adaptativa por silencios | `AudioProcessor` custom con *skip silence* | `fadeOut`/`fadeIn` básico | **C ya; A como upgrade; B si no se quiere doble instancia** |
 | **A2** BPM / key / loudness | DSP local ligero en background, persistido en Room al escanear | Estimar solo primeros/centrales 30–45 s | Leer BPM/ReplayGain de tags ID3/Vorbis o estimar energía por densidad/pico | **C al escanear; A en segundo plano; B para bibliotecas grandes** |
 | **A3** Álbumes continuos | Detección de Live/DJ set/conceptual y desactivar crossfade dentro del álbum | Regla por bandera de álbum en Room | Regla fija por álbum (`album` + `disc`) | **C (regla simple); A refina con heurística de álbum continuo** |
