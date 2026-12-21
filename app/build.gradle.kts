@@ -83,6 +83,11 @@ android {
             )
         }
     }
+    // C2 — AGP 8.x reemplaza aaptOptions por androidResources. Si el modelo .task/.tflite
+    // llega a empaquetarse como asset, debe quedar sin comprimir para MediaPipe.
+    androidResources {
+        noCompress += listOf("task", "tflite")
+    }
     lint {
         abortOnError = true
         warning.addAll(listOf("ImpliedQuantity", "Instantiatable", "MissingQuantity", "MissingTranslation", "StringFormatInvalid"))
@@ -173,6 +178,9 @@ dependencies {
     implementation(libs.jaudiotagger)
     // C1 — huella acústica: Chromaprint/fpcalc precompilado (arm64/armeabi), sin compilar NDK.
     implementation("com.github.QuickLyric:fpcalc-android:1.0.0")
+    // C2 — clasificación local de audio (YAMNet). Versión 1.5.0 verificada en el metadata de
+    // Google Maven: https://maven.google.com/com/google/mediapipe/tasks-audio/maven-metadata.xml
+    implementation("com.google.mediapipe:tasks-audio:1.5.0")
     implementation(libs.slidableactivity)
     implementation(libs.material.intro)
     implementation(libs.fastscroll.library)
