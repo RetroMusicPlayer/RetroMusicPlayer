@@ -642,4 +642,14 @@
     <string name="audio_ai_status">Estado del modelo</string>
     <string name="audio_ai_delete_confirm">¿Quitar el modelo de IA de audio?</string>
     <string name="audio_ai_low_api">La clasificación con IA necesita Android 9 o superior.</string>
+
+    <!-- F3 — lista y reproducción privada del baúl -->
+    <string name="vault_play_all">Reproducir todo</string>
+    <string name="vault_shuffle">Aleatorio</string>
+    <string name="vault_empty">El baúl está vacío. Agregá una carpeta o archivos arriba.</string>
+    <string name="vault_item_count">%1$d canciones guardadas</string>
+    <string name="vault_item_delete">Quitar del baúl</string>
+    <string name="vault_delete_confirm">¿Quitar \"%1$s\" del baúl? El archivo se borra del almacenamiento privado de la app; los originales que vos trajiste no se tocan.</string>
+    <string name="vault_item_deleted">Quitado del baúl.</string>
+    <string name="vault_nothing_to_play">No hay nada para reproducir todavía.</string>
 </resources>

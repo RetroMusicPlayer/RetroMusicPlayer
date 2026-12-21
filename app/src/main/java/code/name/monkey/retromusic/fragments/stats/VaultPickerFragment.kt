@@ -21,16 +21,23 @@ import android.provider.DocumentsContract
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.db.VaultItemEntity
 import code.name.monkey.retromusic.databinding.FragmentVaultPickerBinding
+import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
+import java.io.File
 
 /**
  * Selector de carpetas/archivos de audio para el baúl privado (SAF).
@@ -45,6 +52,12 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     private val binding get() = _binding!!
 
     private val vaultRepository: VaultRepository by inject()
+
+    /** Lista de lo ya guardado en el baúl (F3). */
+    private val vaultAdapter = VaultItemAdapter(
+        onPlay = { item -> MusicPlayerRemote.playFromVault(item.id) },
+        onDelete = { item -> confirmDelete(item) }
+    )
 
     /** Carpeta completa: se abre el árbol SAF y se recorren los hijos. */
     private val pickFolder = registerForActivityResult(
@@ -77,6 +90,60 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         binding.btnPickFiles.setOnClickListener {
             pickFiles.launch(arrayOf("audio/*"))
         }
+
+        binding.rvVault.adapter = vaultAdapter
+
+        // F3: reproducir todo el baúl, en orden o aleatorio.
+        binding.btnPlayAll.setOnClickListener { playVault(shuffle = false) }
+        binding.btnShuffle.setOnClickListener { playVault(shuffle = true) }
+
+        reloadVault()
+    }
+
+    /** Vuelve a leer el baúl y refresca la lista (y los botones de reproducción). */
+    private fun reloadVault() {
+        lifecycleScope.launch {
+            val items = withContext(Dispatchers.IO) { vaultRepository.listAll() }
+            if (!isAdded) return@launch
+            vaultAdapter.submit(items)
+            val empty = items.isEmpty()
+            binding.tvVaultEmpty.visibility = if (empty) View.VISIBLE else View.GONE
+            binding.btnPlayAll.isEnabled = !empty
+            binding.btnShuffle.isEnabled = !empty
+        }
+    }
+
+    private fun playVault(shuffle: Boolean) {
+        val ids = vaultAdapter.currentIds()
+        if (ids.isEmpty()) {
+            showToast(getString(R.string.vault_nothing_to_play))
+            return
+        }
+        MusicPlayerRemote.playVaultQueue(ids, shuffle)
+    }
+
+    /** Regla 9: nada se borra sin confirmación explícita. */
+    private fun confirmDelete(item: VaultItemEntity) {
+        val name = item.customTitle ?: File(item.blobPath).nameWithoutExtension
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.vault_item_delete)
+            .setMessage(getString(R.string.vault_delete_confirm, name))
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ -> deleteItem(item.id) }
+            .show()
+            .colorButtons()
+    }
+
+    private fun deleteItem(itemId: Long) {
+        lifecycleScope.launch {
+            val deleted = withContext(Dispatchers.IO) { vaultRepository.deleteItem(itemId) }
+            if (deleted != null) {
+                // Saca la canción de la cola si estaba sonando (F3).
+                MusicPlayerRemote.onVaultItemDeleted(itemId)
+                showToast(getString(R.string.vault_item_deleted))
+                reloadVault()
+            }
+        }
     }
 
     private fun onFolderSelected(treeUri: Uri) {
@@ -86,6 +153,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                 uris.count { uri -> vaultRepository.addToVault(uri) != null }
             }
             showToast(getString(R.string.vault_added_files, added))
+            reloadVault()
         }
     }
 
@@ -95,6 +163,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                 uris.count { uri -> vaultRepository.addToVault(uri) != null }
             }
             showToast(getString(R.string.vault_added_files, added))
+            reloadVault()
         }
     }
 
@@ -184,4 +253,61 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     companion object {
         fun newInstance() = VaultPickerFragment()
     }
+}
+
+/**
+ * Lista del baúl: un ítem por fila con el título (o el nombre de archivo si el usuario
+ * no lo personalizó) y la duración. Tocar reproduce en privado (F3); mantener apretado
+ * pregunta antes de quitar (Regla 9).
+ */
+private class VaultItemAdapter(
+    private val onPlay: (VaultItemEntity) -> Unit,
+    private val onDelete: (VaultItemEntity) -> Unit
+) : RecyclerView.Adapter<VaultItemAdapter.VaultHolder>() {
+
+    private val items = mutableListOf<VaultItemEntity>()
+
+    fun submit(newItems: List<VaultItemEntity>) {
+        items.clear()
+        items.addAll(newItems)
+        notifyDataSetChanged()
+    }
+
+    /** Ids en el orden de la lista, para `playVaultQueue`. */
+    fun currentIds(): List<Long> = items.map { it.id }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VaultHolder {
+        val textView = TextView(parent.context).apply {
+            layoutParams = RecyclerView.LayoutParams(
+                RecyclerView.LayoutParams.MATCH_PARENT,
+                RecyclerView.LayoutParams.WRAP_CONTENT
+            )
+            val pad = parent.context.resources.displayMetrics.density
+            setPadding((pad * 8).toInt(), (pad * 14).toInt(), (pad * 8).toInt(), (pad * 14).toInt())
+            textSize = 15f
+            isSingleLine = true
+            ellipsize = android.util.Truncation.END
+        }
+        return VaultHolder(textView)
+    }
+
+    override fun onBindViewHolder(holder: VaultHolder, position: Int) {
+        val item = items[position]
+        holder.textView.text = displayText(holder.textView.context, item)
+        holder.textView.setOnClickListener { onPlay(item) }
+        holder.textView.setOnLongClickListener {
+            onDelete(item)
+            true
+        }
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    private fun displayText(context: android.content.Context, item: VaultItemEntity): String {
+        val name = item.customTitle ?: File(item.blobPath).nameWithoutExtension
+        val minutes = item.durationMs / 60_000L
+        return if (minutes > 0) "$name  ·  ${minutes} min" else name
+    }
+
+    class VaultHolder(val textView: TextView) : RecyclerView.ViewHolder(textView)
 }
