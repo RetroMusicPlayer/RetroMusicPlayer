@@ -29,7 +29,6 @@ import androidx.appcompat.app.AppCompatActivity
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityBatchTagEditorBinding
 import code.name.monkey.retromusic.extensions.showToast
-import code.name.monkey.retromusic.model.FieldKey
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -65,7 +64,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
     private val selectedPaths = mutableSetOf<String>()
 
     /** Snapshot para undo: path -> campo -> valor original. */
-    private val undoSnapshot = LinkedHashMap<String, LinkedHashMap<String, String>>()
+    private val undoSnapshot = LinkedHashMap<String, LinkedHashMap<JaudioFieldKey, String>>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -202,7 +201,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
             undoSnapshot[path] = readTags(path)
         }
 
-        val fieldKeyValueMap = LinkedHashMap<FieldKey, String>()
+        val fieldKeyValueMap = LinkedHashMap<JaudioFieldKey, String>()
         for ((field, value) in changes) {
             fieldKeyValueMap[field] = value
         }
@@ -246,7 +245,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
             }
         }
 
-        val fieldKeyValueMap = LinkedHashMap<FieldKey, String>()
+        val fieldKeyValueMap = LinkedHashMap<JaudioFieldKey, String>()
         for ((field, value) in changes) {
             fieldKeyValueMap[field] = value
         }

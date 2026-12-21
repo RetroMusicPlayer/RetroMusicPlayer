@@ -727,6 +727,7 @@
     <string name="batch_tag_hint_album">Álbum</string>
     <string name="batch_tag_hint_genre">Género</string>
     <string name="batch_tag_hint_year">Año</string>
+    <string name="batch_tag_nothing_to_undo">No hay nada que deshacer.</string>
 
     <string name="action_batch_tag_editor">Editar tags de varios</string>
 </resources>
