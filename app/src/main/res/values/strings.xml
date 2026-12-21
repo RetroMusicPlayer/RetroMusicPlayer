@@ -703,4 +703,30 @@
     <string name="scrobble_clear_confirm">¿Borrar todas las claves y preferencias de scrobbling?</string>
     <string name="scrobble_cleared">Scrobbling desconfigurado.</string>
     <string name="scrobble_discarded">Pendientes descartados.</string>
+
+    <!-- A4 — Editor de tags por lotes -->
+    <string name="batch_tag_title">Edición por lote (%1$d archivos)</string>
+    <string name="batch_tag_empty">No hay archivos en el lote.</string>
+    <string name="batch_tag_empty_selection">Seleccioná al menos un archivo.</string>
+    <string name="batch_tag_no_changes">No se especificaron cambios.</string>
+    <string name="batch_tag_no_changes_detected">No hay cambios para aplicar.</string>
+    <string name="batch_tag_select_all">Seleccionar todo</string>
+    <string name="batch_tag_edit_tags">Editar tags</string>
+    <string name="batch_tag_undo">Deshacer</string>
+    <string name="batch_tag_apply">Aplicar</string>
+    <string name="batch_tag_apply_preview">Aplicar cambios</string>
+    <string name="batch_tag_undo_title">Deshacer cambios</string>
+    <string name="batch_tag_undo_confirm">¿Deshacer los cambios del último lote?</string>
+    <string name="batch_tag_undo_apply">Sí, deshacer</string>
+    <string name="batch_tag_undone">Cambios deshechos.</string>
+    <string name="batch_tag_edit_title">Editar tags de varios archivos</string>
+    <string name="batch_tag_preview_title">Vista previa de cambios</string>
+    <string name="batch_tag_applied">Cambios aplicados.</string>
+    <string name="batch_tag_hint_title">Título</string>
+    <string name="batch_tag_hint_artist">Artista</string>
+    <string name="batch_tag_hint_album">Álbum</string>
+    <string name="batch_tag_hint_genre">Género</string>
+    <string name="batch_tag_hint_year">Año</string>
+
+    <string name="action_batch_tag_editor">Editar tags de varios</string>
 </resources>
