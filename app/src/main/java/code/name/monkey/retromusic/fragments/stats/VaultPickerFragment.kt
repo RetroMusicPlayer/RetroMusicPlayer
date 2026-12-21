@@ -286,7 +286,7 @@ private class VaultItemAdapter(
             setPadding((pad * 8).toInt(), (pad * 14).toInt(), (pad * 8).toInt(), (pad * 14).toInt())
             textSize = 15f
             isSingleLine = true
-            ellipsize = android.util.Truncation.END
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
         return VaultHolder(textView)
     }
