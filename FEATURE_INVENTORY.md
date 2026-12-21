@@ -46,11 +46,11 @@
 
 | ID | Función | Descripción | Estado | Principal | Alternativas | Notas |
 |---|---|---|---|---|---|---|
-| D1 | Registro de eventos | `play_events` con timestamp, ms_played, completed | 📐 | Room v25 | HistoryStore legado | Punto: `MusicService.kt:1158` |
-| D2 | Wrapped diario/semanal/mensual/anual | Tarjetas, transiciones, top artists/songs/albums/genres/minutes | 💡 | Room + Compose/Canvas | — | Inspirado en Spotify Wrapped |
+| D1 | Registro de eventos | `play_events` con timestamp, ms_played, completed | ✅ | Room v25 | HistoryStore legado | `PlayEventRecorder` + 3 hooks en `MusicService` |
+| D2 | Wrapped diario/semanal/mensual/anual | Tarjetas, transiciones, top artists/songs/albums/genres/minutes | 🚧 | Room + UI XML | — | MVP: tarjetas de resumen + top 5 (sin transiciones ni selector de período aún) |
 | D3 | Emociones/mood | Tags de mood con IA | 💡 | PANNs/Essentia | — | Regla 3 |
-| D4 | Stats públicas vs baúl | Flag `in_vault`; vista privada con 3 toques | 💡 | Room + UI | — | Regla 8 |
-| D5 | Exportar Wrapped | Imagen/CSV/JSON | 💡 | Canvas/Bitmap | Share Instagram Story | Ya existe `ShareInstagramStory` |
+| D4 | Stats públicas vs baúl | Flag `in_vault`; vista privada con 3 toques | ✅ | Room + UI | — | `includeVault` + gesto 3 toques (J5) |
+| D5 | Exportar Wrapped | Imagen/CSV/JSON | 🚧 | Canvas/Bitmap | Share Instagram Story | `StatsCardExporter` (PNG vía FileProvider+ShareCompat). CSV/JSON pendiente |
 | D6 | Stats desde ListenBrainz/Last.fm | Historial y agregados | 💡 | ListenBrainz | Last.fm (Pro) | Ver `alternatives.md` |
 
 ## E. Scrobbling
@@ -61,17 +61,17 @@
 | E2 | Scrobbling nativo Last.fm | Auth + `track.scrobble` | 💡 | Last.fm API | — | Scrobbling gratis; lecturas Pro |
 | E3 | Scrobbling ListenBrainz | `submit-listens` | 💡 | ListenBrainz API | Libre.fm | Recomendado para stats |
 | E4 | Cola offline de scrobbles | Room + WorkManager + backoff | 💡 | WorkManager | — | Respetar 50%/4 min |
-| E5 | Privacidad del baúl en scrobbling | No scrobblear canciones del baúl | 💡 | Flag `in_vault` | — | Regla 8 |
+| E5 | Privacidad del baúl en scrobbling | No scrobblear canciones del baúl | 📐 | Flag `in_vault` | — | `ScrobbleRepository.shouldScrobble()` bloquea `in_vault` salvo opt-in. Aún no cableado al scrobble real (fase 2) |
 
 ## F. Baúl privado
 
 | ID | Función | Descripción | Estado | Principal | Alternativas | Notas |
 |---|---|---|---|---|---|---|
-| F1 | Importar carpetas/archivos al baúl | SAF `ACTION_OPEN_DOCUMENT_TREE` + copia/movida | 💡 | SAF + app storage | MediaStore IS_PENDING | Regla 8 |
-| F2 | Ocultar de otras apps/gestor | Almacenamiento privado/cifrado | 💡 | `filesDir`/`getExternalFilesDir` | EncryptedFile, .nomedia | Investigar límites Android 11-16 |
-| F3 | Reproducción privada | ExoPlayer desde almacenamiento privado | 💡 | Media3 | — | Metadata genérica en notificación |
-| F4 | Acceso por tres toques | Zona designada + ventana temporal | 💡 | GestureDetector/pointerInput | — | Oculto de menús |
-| F5 | Stats separadas | Público vs baúl | 💡 | Room `in_vault` | — | Regla 8 |
+| F1 | Importar carpetas/archivos al baúl | SAF `ACTION_OPEN_DOCUMENT_TREE` + copia | 🚧 | SAF + app storage | MediaStore IS_PENDING | `VaultPickerFragment` (árbol SAF + multi-archivo) + `VaultRepository.addToVault` (copia + sha256). Alcanzable vía J8 |
+| F2 | Ocultar de otras apps/gestor | Almacenamiento privado | 🚧 | `filesDir/vault/` | EncryptedFile, .nomedia | blobs en `filesDir` (invisibles p/ otras apps). **Cifrado at-rest = fase 2** |
+| F3 | Reproducción privada | ExoPlayer desde almacenamiento privado | 💡 | Media3 (`VaultDataSource`) | — | `VaultDataSource`+`VaultPlaybackOrigin` existen pero **aún no cableados** a la cola de reproducción (fase 2) |
+| F4 | Acceso oculto | Zona designada + ventana temporal | 🚧 | GestureDetector | — | Triple-toque = modo privado stats; long-press en misma zona = abrir baúl. Oculto de menús |
+| F5 | Stats separadas | Público vs baúl | ✅ | Room `in_vault` | — | Filtro `includeVault` en `StatsRepository`/`PlayEventDao` |
 | F6 | Backup/export del baúl | Exportar/restaurar cifrado | 💡 | EncryptedFile | — | Riesgo al desinstalar |
 
 ## G. Reproductor / biblioteca (existente, no romper)
@@ -111,13 +111,14 @@
 
 | ID | Función | Estado | Notas |
 |---|---|---|---|
-| J1 | Room v25: `play_events` + `PlayEventDao` + `PlayEventEntity` | ✅ | `MIGRATION_24_25`; sin tocar tablas existentes |
-| J2 | `PlayEventRecorder` + hook en `MusicService` (start/pause/complete) | ✅ | `inVault`/`source` desde `PlaybackOrigin` (nunca del path) |
-| J3 | `StatsRepository` (top canciones/artistas/álbumes, minutos, skip rate, días activos, `includeVault`) | ✅ | Vista pública por defecto; privada con flag |
-| J4 | `StatsViewModel` + `StatsFragment` (MVP Wrapped: resumen, top 5, skip rate, rango año) | ✅ | ViewBinding, Koin, navigation `stats_fragment` |
-| J5 | Tres toques para vista privada (`onThreeTaps` + indicador sutil sin botón visible) | ✅ | `StatsViewModel.togglePrivateMode()` + `view_private_indicator` |
-| J6 | Scrobbling excluyendo `in_vault` (Pano/ListenBrainz/Last.fm) | 💡 | Opt-in explícito; cola offline |
-| J7 | Baúl privado: almacenamiento, cifrado, reproducción, ocultamiento | 📐 | `vault-private-storage.md` + capa de datos `vault_items` (MIGRATION_25_26) |
+| J1 | Room v25: `play_events` + `PlayEventDao` + `PlayEventEntity` | ✅ | `MIGRATION_24_25`; sin tocar tablas existentes. DDL == entidad (verificado) |
+| J2 | `PlayEventRecorder` + hook en `MusicService` (start/pause/complete) | ✅ | 3 hooks en `META_CHANGED`/`PLAY_STATE_CHANGED`/`onTrackEnded`, todos en `serviceScope.launch(IO)`. `inVault`/`source` desde `PlaybackOrigin` (nunca del path) |
+| J3 | `StatsRepository` (top canciones/artistas/álbumes, minutos, skip rate, días activos, `includeVault`) | ✅ | Vista pública por defecto; privada con flag. Filtro SQL `(in_vault=0 OR :includeVault=1)` |
+| J4 | `StatsViewModel` + `StatsFragment` (MVP Wrapped: resumen, top 5, skip rate, rango año) | ✅ | ViewBinding inflado, Koin, navigation `stats_fragment` + bottom nav. Adapter RecyclerView real |
+| J5 | Tres toques para vista privada (indicador sutil sin botón visible) | ✅ | `togglePrivateMode()` + `view_private_indicator`. Zona = overlay `view_gesture_zone` (esquina sup.der.) |
+| J6 | Scrobbling excluyendo `in_vault` (Pano/ListenBrainz/Last.fm) | 📐 | `ScrobbleRepository.shouldScrobble()` con regla `in_vault` + opt-in. **Placeholder**: aún no conectado a API real ni WorkManager (fase 2) |
+| J7 | Baúl privado: almacenamiento, importación, acceso oculto | 🚧 | Capa de datos `vault_items` (MIGRATION_25_26) + `VaultRepository` (copia SAF + sha256) + `VaultPickerFragment` alcanzable. **Fase 2**: reproducción privada, cifrado at-rest, export |
+| J8 | Acceso al baúl: long-press en zona designada (oculto de menús) | ✅ | `action_stats_to_vault` + `setOnLongClickListener` en `view_gesture_zone`. El triple-toque sigue siendo el toggle de modo privado (J5) |
 
 ## Referencia APK — AutomaTag (Automatic Tag Editor)
 

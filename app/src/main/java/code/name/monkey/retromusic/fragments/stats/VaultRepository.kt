@@ -14,14 +14,9 @@
  */
 package code.name.monkey.retromusic.fragments.stats
 
-import android.content.ContentResolver
 import android.content.Context
-import android.database.Cursor
 import android.net.Uri
-import android.os.Environment
 import android.provider.OpenableColumns
-import androidx.room.Room
-import code.name.monkey.retromusic.db.RetroDatabase
 import code.name.monkey.retromusic.db.VaultItemDao
 import code.name.monkey.retromusic.db.VaultItemEntity
 import java.io.File

@@ -17,8 +17,6 @@ package code.name.monkey.retromusic.service
 import code.name.monkey.retromusic.db.PlayEventDao
 import code.name.monkey.retromusic.db.PlayEventEntity
 import code.name.monkey.retromusic.model.Song
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * Registra eventos de reproducción en `play_events` para estadísticas offline tipo Wrapped.
