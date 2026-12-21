@@ -101,7 +101,7 @@
 |---|---|---|---|
 | I1 | Build en CI (GitHub Actions) | ✅ | `FisioMirror/RetroMusicPlayer` fork. Workflow `build-apk.yml` → `app:assembleNormalDebug` |
 | I2 | Build local aarch64 | ⛔ | `aapt2` x86-64; JDK 21 y SDK 36 ausentes |
-| I6 | **APK generado** | ✅ | `app-normal-debug.apk` (~19.5 MB, firmado v2/v3, minSdk 24). Run 50802865421 SUCCESS. En `/public/projects/RetroMusicPlayer-APK/` |
+| I6 | **APK generado** | ✅ | `app-normal-debug.apk` (~19.5 MB, firmado v2/v3, minSdk 24). Run 50814024696 SUCCESS (commit `1a3b5d5`, fix crash bottom-nav). SHA-256 `3e55b747…`. En `/public/projects/RetroMusicPlayer-APK/RetroMusicPlayer-stats-vault-debug.apk` |
 | I3 | Tests | 💡 | El repo no trae suite |
 | I4 | Rate limiter HTTP | 📐 | AcoustID 3/s, MB 1/s, LRCLIB ~45/min |
 | I5 | Cache de metadata/portadas | 💡 | Coil + disco con TTL |
@@ -115,7 +115,7 @@
 | J1 | Room v25: `play_events` + `PlayEventDao` + `PlayEventEntity` | ✅ | `MIGRATION_24_25`; sin tocar tablas existentes. DDL == entidad (verificado) |
 | J2 | `PlayEventRecorder` + hook en `MusicService` (start/pause/complete) | ✅ | 3 hooks en `META_CHANGED`/`PLAY_STATE_CHANGED`/`onTrackEnded`, todos en `serviceScope.launch(IO)`. `inVault`/`source` desde `PlaybackOrigin` (nunca del path) |
 | J3 | `StatsRepository` (top canciones/artistas/álbumes, minutos, skip rate, días activos, `includeVault`) | ✅ | Vista pública por defecto; privada con flag. Filtro SQL `(in_vault=0 OR :includeVault=1)` |
-| J4 | `StatsViewModel` + `StatsFragment` (MVP Wrapped: resumen, top 5, skip rate, rango año) | ✅ | ViewBinding inflado, Koin, navigation `stats_fragment` + bottom nav. Adapter RecyclerView real |
+| J4 | `StatsViewModel` + `StatsFragment` (MVP Wrapped: resumen, top 5, skip rate, rango año) | ✅ | ViewBinding inflado, Koin, navigation `stats_fragment`. **Entrada: menú overflow** (`action_stats` en Home/Library/AbsRecyclerView), NO bottom nav (límite 5 ítems de `TintedBottomNavigationView`) |
 | J5 | Tres toques para vista privada (indicador sutil sin botón visible) | ✅ | `togglePrivateMode()` + `view_private_indicator`. Zona = overlay `view_gesture_zone` (esquina sup.der.) |
 | J6 | Scrobbling excluyendo `in_vault` (Pano/ListenBrainz/Last.fm) | 📐 | `ScrobbleRepository.shouldScrobble()` con regla `in_vault` + opt-in. **Placeholder**: aún no conectado a API real ni WorkManager (fase 2) |
 | J7 | Baúl privado: almacenamiento, importación, acceso oculto | 🚧 | Capa de datos `vault_items` (MIGRATION_25_26) + `VaultRepository` (copia SAF + sha256) + `VaultPickerFragment` alcanzable. **Fase 2**: reproducción privada, cifrado at-rest, export |
