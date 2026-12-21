@@ -37,7 +37,7 @@
 | ID | Función | Descripción | Estado | Principal | Alternativas | Notas |
 |---|---|---|---|---|---|---|
 | C1 | Huella acústica | Chromaprint/fpcalc → AcoustID → MBID | ✅ | Chromaprint + AcoustID | ACRCloud, AudD | 1270 huellas listas en Music2 |
-| C2 | Reconocimiento con IA | Identificar canción/artista/género/mood con modelos | 💡 | PANNs/YAMNet local | MERT, CLAP, ACRCloud, AudD | Regla 3; opt-in |
+| C2 | Reconocimiento con IA | Identificar canción/artista/género/mood con modelos | 🚧 | PANNs/YAMNet local | MERT, CLAP, ACRCloud, AudD | **Cableado 21-dic**: MediaPipe `tasks-audio:1.5.0` + `AudioTagService` + `YamnetLabelMap` + **descargador del modelo** (`AudioModelDownloader`, `yamnet.tflite` 4 126 810 B, SHA-256 `4d8b4a53…84faf` recalculado y verificado, magia `TFL3`) con botón en Ajustes → DJ IA. Falta: botón que dispare `classify()` desde la UI de canciones |
 | C3 | Reconocimiento del entorno | Micrófono/AudioPlaybackCapture | 💡 | AudioRecord | MediaProjection | Requiere permiso RECORD_AUDIO |
 | C4 | Deduplicación por huella | Detectar duplicados no exactos | 📐 | Comparación Hamming | Recording ID AcoustID | Offline; cuarentena |
 | C5 | Identificación de archivos sin metadata | Flujo para “no match” | 🚧 | AcoustID + MB | IA audio | Casos Music2 sin coincidencia |
@@ -48,7 +48,7 @@
 | ID | Función | Descripción | Estado | Principal | Alternativas | Notas |
 |---|---|---|---|---|---|---|
 | D1 | Registro de eventos | `play_events` con timestamp, ms_played, completed | ✅ | Room v25 | HistoryStore legado | `PlayEventRecorder` + 3 hooks en `MusicService` |
-| D2 | Wrapped diario/semanal/mensual/anual | Tarjetas, transiciones, top artists/songs/albums/genres/minutes | 🚧 | Room + UI XML | — | MVP: tarjetas de resumen + top 5 (sin transiciones ni selector de período aún) |
+| D2 | Wrapped diario/semanal/mensual/anual | Tarjetas, transiciones, top artists/songs/albums/genres/minutes | 🚧 | Room + UI XML | — | **Selector de período HECHO 21-dic** (`MaterialButtonToggleGroup` hoy/semana/mes/año → `StatsViewModel.rangeFor`, "Hoy" = día local desde medianoche). Falta: transiciones entre tarjetas, géneros en el top y emociones (D3) |
 | D3 | Emociones/mood | Tags de mood con IA | 💡 | PANNs/Essentia | — | Regla 3 |
 | D4 | Stats públicas vs baúl | Flag `in_vault`; vista privada con 3 toques | ✅ | Room + UI | — | `includeVault` + gesto 3 toques (J5) |
 | D5 | Exportar Wrapped | Imagen/CSV/JSON | ✅ | Canvas/Bitmap | Share Instagram Story | PNG (`StatsCardExporter`, FAB) + **CSV y JSON (`StatsDataExporter`, overflow de stats)** vía FileProvider+ShareCompat. El CSV lleva una fila por reproducción con género/duración/completada/saltada/origen; el JSON agrega resumen y tops. Respeta `includeVault`: en modo público nunca exporta el baúl |
@@ -70,7 +70,7 @@
 |---|---|---|---|---|---|---|
 | F1 | Importar carpetas/archivos al baúl | SAF `ACTION_OPEN_DOCUMENT_TREE` + copia | 🚧 | SAF + app storage | MediaStore IS_PENDING | `VaultPickerFragment` (árbol SAF + multi-archivo) + `VaultRepository.addToVault` (copia + sha256). Alcanzable vía J8 |
 | F2 | Ocultar de otras apps/gestor | Almacenamiento privado | 🚧 | `filesDir/vault/` | EncryptedFile, .nomedia | blobs en `filesDir` (invisibles p/ otras apps). **Cifrado at-rest = fase 2** |
-| F3 | Reproducción privada | ExoPlayer desde almacenamiento privado | 💡 | Media3 (`VaultDataSource`) | — | `VaultDataSource`+`VaultPlaybackOrigin` existen pero **aún no cableados** a la cola de reproducción (fase 2) |
+| F3 | Reproducción privada | ExoPlayer desde almacenamiento privado | 🚧 | Media3 (`VaultDataSource`) | — | **Cableado 21-dic**: `VaultSong` (id sintético ≥ 1e12) + `VaultSongMapper` + `Song.playbackUri()` (`file://` para el baúl, `content://` igual que antes para el resto) aplicados en `RetroExoPlayer`, `CrossFadePlayer` y `MusicService`. `in_vault` lo pone `VaultPlaybackOrigin` según el **tipo** del ítem, nunca el path. `sendPublicIntent` no emite broadcast para pistas del baúl (Pano Scrobbler no las ve). API: `MusicPlayerRemote.playFromVault(id)` / `playVaultQueue(ids, shuffle)`. **Limitación honesta**: la notificación, el lockscreen y la MediaSession todavía muestran título/artista; el modo "oculto" total viaja con F2 (cifrado) en fase 2. Falta el botón en la UI del baúl |
 | F4 | Acceso oculto | Zona designada + ventana temporal | 🚧 | GestureDetector | — | Triple-toque = modo privado stats; long-press en misma zona = abrir baúl. Oculto de menús |
 | F5 | Stats separadas | Público vs baúl | ✅ | Room `in_vault` | — | Filtro `includeVault` en `StatsRepository`/`PlayEventDao` |
 | F6 | Backup/export del baúl | Exportar/restaurar cifrado | 💡 | EncryptedFile | — | Riesgo al desinstalar |
