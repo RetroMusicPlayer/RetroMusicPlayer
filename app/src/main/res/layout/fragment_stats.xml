@@ -92,7 +92,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="0 min"
-                                android:textAppearance="?attr/textAppearanceHeadline5"
+                                android:textAppearance="?attr/textAppearanceHeadline6"
                                 android:textStyle="bold" />
                         </LinearLayout>
 
@@ -215,7 +215,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/stats_top_songs"
-                android:textAppearance="?attr/textAppearanceSubtitle1"
+                android:textAppearance="?android:attr/textAppearanceMedium"
                 android:textStyle="bold"
                 android:layout_marginBottom="8dp" />
 
@@ -233,7 +233,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/stats_top_artists"
-                android:textAppearance="?attr/textAppearanceSubtitle1"
+                android:textAppearance="?android:attr/textAppearanceMedium"
                 android:textStyle="bold"
                 android:layout_marginBottom="8dp" />
 
