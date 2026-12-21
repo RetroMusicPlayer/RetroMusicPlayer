@@ -22,6 +22,7 @@ import code.name.monkey.retromusic.repository.TopSongRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 
 /**
  * ViewModel de la pantalla de estadísticas (MVP Wrapped).
@@ -116,12 +117,58 @@ class StatsViewModel(
         val topAlbums: List<TopAlbumRow>
     )
 
+    /** Períodos que el usuario puede elegir en la pantalla de estadísticas (D2). */
+    enum class Period { DAY, WEEK, MONTH, YEAR }
+
     companion object {
-        /** Rango predeterminado: los últimos 365 días. */
-        fun defaultRange(): Pair<Long, Long> {
+        private const val DAY_MS = 24L * 60 * 60 * 1000
+
+        /** Rango predeterminado: el año completo, que es lo que se mostraba antes. */
+        fun defaultRange(): Pair<Long, Long> = rangeFor(Period.YEAR)
+
+        /**
+         * Ventana de fechas de cada período.
+         *
+         * - [Period.DAY] es el día de hoy **local** (desde la medianoche), no las últimas
+         *   24 h: al tocar «Hoy» la gente espera el día de hoy, aunque sean las 00:10.
+         * - [Period.WEEK] son los últimos 7 días contados hacia atrás desde hoy.
+         * - [Period.MONTH] y [Period.YEAR] usan calendario (mismo día el mes/año pasado),
+         *   que coincide con la intuición de «este mes» / «este año».
+         */
+        fun rangeFor(period: Period): Pair<Long, Long> {
             val now = System.currentTimeMillis()
-            val oneYearAgo = now - 365L * 24 * 60 * 60 * 1000
-            return oneYearAgo to now
+            val calendar = Calendar.getInstance()
+            return when (period) {
+                Period.DAY -> {
+                    calendar.set(Calendar.HOUR_OF_DAY, 0)
+                    calendar.set(Calendar.MINUTE, 0)
+                    calendar.set(Calendar.SECOND, 0)
+                    calendar.set(Calendar.MILLISECOND, 0)
+                    calendar.timeInMillis to now
+                }
+                Period.WEEK -> startOfDay(now - 6 * DAY_MS) to now
+                Period.MONTH -> {
+                    calendar.timeInMillis = now
+                    calendar.add(Calendar.MONTH, -1)
+                    calendar.timeInMillis to now
+                }
+                Period.YEAR -> {
+                    calendar.timeInMillis = now
+                    calendar.add(Calendar.YEAR, -1)
+                    calendar.timeInMillis to now
+                }
+            }
+        }
+
+        /** Alinea el inicio a la medianoche local para que «7 días» no quede cortito. */
+        private fun startOfDay(millis: Long): Long {
+            val calendar = Calendar.getInstance()
+            calendar.timeInMillis = millis
+            calendar.set(Calendar.HOUR_OF_DAY, 0)
+            calendar.set(Calendar.MINUTE, 0)
+            calendar.set(Calendar.SECOND, 0)
+            calendar.set(Calendar.MILLISECOND, 0)
+            return calendar.timeInMillis
         }
     }
 }

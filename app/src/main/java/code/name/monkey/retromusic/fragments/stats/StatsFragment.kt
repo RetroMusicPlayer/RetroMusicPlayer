@@ -133,6 +133,21 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
                 if (isPrivate == true) View.VISIBLE else View.GONE
         }
 
+        // D2: selector de período. Se marca «Año» primero (que es el rango por defecto)
+        // y recién después se engancha el listener, para no disparar un setRange doble.
+        binding.groupPeriod.check(R.id.btn_period_year)
+        binding.groupPeriod.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val period = when (checkedId) {
+                R.id.btn_period_day -> StatsViewModel.Period.DAY
+                R.id.btn_period_week -> StatsViewModel.Period.WEEK
+                R.id.btn_period_month -> StatsViewModel.Period.MONTH
+                else -> StatsViewModel.Period.YEAR
+            }
+            val (from, to) = StatsViewModel.rangeFor(period)
+            statsViewModel.setRange(from, to)
+        }
+
         // Rango predeterminado: último año.
         val (from, to) = StatsViewModel.defaultRange()
         statsViewModel.setRange(from, to)
