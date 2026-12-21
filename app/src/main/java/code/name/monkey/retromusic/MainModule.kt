@@ -34,6 +34,8 @@ import code.name.monkey.retromusic.network.provideLastFmRest
 import code.name.monkey.retromusic.network.provideLastFmRetrofit
 import code.name.monkey.retromusic.network.provideOkHttp
 import code.name.monkey.retromusic.repository.*
+import code.name.monkey.retromusic.service.djia.LlmDjAdapter
+import code.name.monkey.retromusic.service.djia.LlmPackManager
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -62,6 +64,17 @@ val networkModule = module {
     single { CoverArtService() }
     single { MusicBrainzSearchService() }
     single { IdentifyKeyProvider(androidContext()) }
+
+    // DJ IA — Plan A: motor LLM local descargable (Pack DJ-LLM). El adaptador es un
+    // singleton porque el modelo nativo no debe cargarse dos veces; la carga es lazy.
+    single {
+        LlmDjAdapter().also { it.init(androidContext()) }
+    }
+    // Singleton a propósito: el guard anti-descarga-duplicada vive dentro del manager,
+    // así que dos instancias permitirían dos descargas concurrentes del mismo pack.
+    single {
+        LlmPackManager(androidContext())
+    }
 }
 
 private val roomModule = module {

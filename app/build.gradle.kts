@@ -181,6 +181,10 @@ dependencies {
     // C2 — clasificación local de audio (YAMNet). Versión 1.5.0 verificada en el metadata de
     // Google Maven: https://maven.google.com/com/google/mediapipe/tasks-audio/maven-metadata.xml
     implementation("com.google.mediapipe:tasks-audio:1.5.0")
+    // DJ IA (Plan A/B): llama.cpp precompilado (AAR con .so arm64-v8a, minSdk 24).
+    // Verificado: https://repo1.maven.org/maven2/dev/ffmpegkit-maintained/llama-android/0.1.1/
+    // El AAR ya trae jni/arm64-v8a/, no hace falta sourceSets ni NDK local.
+    implementation("dev.ffmpegkit-maintained:llama-android:0.1.1")
     implementation(libs.slidableactivity)
     implementation(libs.material.intro)
     implementation(libs.fastscroll.library)

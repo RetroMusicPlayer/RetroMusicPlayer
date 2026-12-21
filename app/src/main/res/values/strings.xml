@@ -570,4 +570,23 @@
     <string name="identify_apply">Aplicar a los campos</string>
     <string name="identify_applied">Datos aplicados. Revisalos y guardá.</string>
     <string name="identify_error">No se pudo identificar: %1$s</string>
+
+    <!-- DJ IA — eje del copiloto: pack LLM descargable, determinista como fallback -->
+    <string name="dj_ia_settings_title">DJ IA</string>
+    <string name="dj_ia_settings_summary">Copiloto local: pack de lenguaje descargable, mezclas con intención y modo silencioso automático</string>
+    <string name="dj_ia_pack_title">Gestor de Pack DJ-LLM</string>
+    <string name="dj_ia_pack_summary">Descargá el cerebro del DJ para analizar letras y nombrar sesiones. Sin descarga, el DJ funciona en modo determinista.</string>
+    <string name="dj_ia_pack_download">Descargar / Actualizar Pack DJ-LLM</string>
+    <string name="dj_ia_pack_delete">Eliminar pack (liberar espacio)</string>
+    <string name="dj_ia_pack_status">Estado del pack</string>
+    <string name="dj_ia_pack_not_installed">Sin instalar — modo determinista activo</string>
+    <string name="dj_ia_pack_installed">Instalado: %1$s (%2$d MB)</string>
+    <string name="dj_ia_pack_downloading">Descargando pack… %1$d%%</string>
+    <string name="dj_ia_pack_downloading_wait">Descargando y verificando el pack. Esto puede tardar unos minutos y usa el almacenamiento interno.</string>
+    <string name="dj_ia_pack_ok">Pack listo y verificado.</string>
+    <string name="dj_ia_pack_error">No se pudo instalar el pack: %1$s</string>
+    <string name="dj_ia_pack_delete_confirm">¿Eliminar el pack y liberar el espacio?</string>
+    <string name="dj_ia_pack_deleted">Pack eliminado. Modo determinista activo.</string>
+    <string name="dj_ia_low_ram">Memoria disponible insuficiente: se usa el modo determinista.</string>
+    <string name="dj_ia_engine_note">El DJ analiza tus letras y tus hábitos solo en este dispositivo. Nada se sube a la nube.</string>
 </resources>
