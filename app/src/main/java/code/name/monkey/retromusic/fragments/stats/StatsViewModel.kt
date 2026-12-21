@@ -18,17 +18,27 @@ import androidx.lifecycle.*
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TopAlbumRow
 import code.name.monkey.retromusic.repository.TopArtistRow
+import code.name.monkey.retromusic.repository.TopGenreRow
 import code.name.monkey.retromusic.repository.TopSongRow
+import code.name.monkey.retromusic.service.djia.DjIaEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 /**
- * ViewModel de la pantalla de estadísticas (MVP Wrapped).
+ * ViewModel de la pantalla de estadísticas (MVP Wrapped + D2 géneros + D3 emociones).
  *
  * Expone métricas agregadas sobre [PlayEventEntity] para un rango de fechas y un modo
  * [includeVault] (público por defecto; privado solo tras el gesto de tres toques).
+ *
+ * D2 — [topGenres]: agregado por género desde `play_events`, respetando `includeVault`.
+ * D3 — [emotionDistribution]: distribución de emociones del período, determinista y 100 %
+ * local. Combina:
+ *   (a) el género de cada evento, mapeado a emoción con un diccionario local; y
+ *   (b) [DjIaEngine.analyzeLyrics] sobre el título (+ letra cuando esté disponible),
+ *       usado como refinamiento cuando resuelva un mood distinto de UNKNOWN.
+ * Nunca consulta la red: todo se calcula sobre los eventos ya cargados de Room.
  */
 class StatsViewModel(
     private val statsRepository: StatsRepository
@@ -83,6 +93,11 @@ class StatsViewModel(
                 val topSongs = statsRepository.topSongs(from, to, 5, includeVault)
                 val topArtists = statsRepository.topArtists(from, to, 5, includeVault)
                 val topAlbums = statsRepository.topAlbums(from, to, 5, includeVault)
+                // D2 — top géneros del período.
+                val topGenres = statsRepository.topGenres(from, to, 10, includeVault)
+                // D3 — distribución de emociones (determinista, local, sin red).
+                val events = statsRepository.getEvents(from, to, includeVault)
+                val emotionDistribution = computeEmotionDistribution(events)
 
                 withContext(Dispatchers.Main) {
                     _metrics.value = Metrics(
@@ -94,7 +109,9 @@ class StatsViewModel(
                         activeDays = activeDays,
                         topSongs = topSongs,
                         topArtists = topArtists,
-                        topAlbums = topAlbums
+                        topAlbums = topAlbums,
+                        topGenres = topGenres,
+                        emotionDistribution = emotionDistribution
                     )
                 }
             } finally {
@@ -103,6 +120,61 @@ class StatsViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * D3 — Calcula la distribución de emociones (porcentaje 0..100) de una lista de eventos.
+     *
+     * Fuente (a): el género del evento, mapeado a emoción con un diccionario local.
+     * Fuente (b): [DjIaEngine.analyzeLyrics] sobre el título (letra cuando esté disponible),
+     * usado como refinamiento si devuelve un mood distinto de UNKNOWN.
+     *
+     * Es determinista (mismo input → mismo output) y local (sin red, sin LLM, sin disco).
+     * Los eventos del baúl solo entran si [includeVault] es true, por lo que en modo
+     * público nunca se filtran emociones del baúl.
+     */
+    private fun computeEmotionDistribution(events: List<code.name.monkey.retromusic.repository.PlayEventRow>): Map<String, Float> {
+        val counts = mutableMapOf<DjIaEngine.Mood, Int>()
+        for (event in events) {
+            // (a) género → emoción (diccionario local).
+            var mood = genreToMood(event.genre)
+            // (b) analyzeLyrics sobre el título como refinamiento local y determinista.
+            // Cuando haya letra embebida disponible, se pasa en lugar del título.
+            val lyricMood = DjIaEngine.analyzeLyrics(event.title).mood
+            if (lyricMood != DjIaEngine.Mood.UNKNOWN) {
+                mood = lyricMood
+            }
+            if (mood != null) {
+                counts[mood] = (counts[mood] ?: 0) + 1
+            }
+        }
+        val total = counts.values.sum()
+        if (total == 0) return emptyMap()
+        return counts.mapValues { (it.value.toFloat() / total) * 100f }
+    }
+
+    /**
+     * D3 — Mapea un género (tag del archivo, en `play_events.genre`) a una emoción.
+     * Diccionario pequeño, fijo y local. Devuelve null si el género no se reconoce.
+     * Las minúsculas/espacios ya fueron normalizadas en el repositorio.
+     */
+    private fun genreToMood(genre: String): DjIaEngine.Mood? = when (genre.lowercase()) {
+        "pop", "dance", "disco", "funk", "electronic", "house", "techno", "trance",
+        "edm", "electronic dance music" -> DjIaEngine.Mood.ENERGETIC
+        "rock", "metal", "punk", "punk rock", "grunge", "heavy metal", "hard rock" ->
+            DjIaEngine.Mood.ENERGETIC
+        "hip hop", "rap", "trap" -> DjIaEngine.Mood.ENERGETIC
+        "jazz", "blues", "soul", "rhythm and blues", "r&b", "gospel" ->
+            DjIaEngine.Mood.ROMANTIC
+        "classical", "ambient", "new-age", "lullaby", "relaxing" ->
+            DjIaEngine.Mood.CALM
+        "country", "folk", "bluegrass" -> DjIaEngine.Mood.CALM
+        "reggae", "ska", "afrobeat", "latin", "salsa", "flamenco", "bossa nova" ->
+            DjIaEngine.Mood.HAPPY
+        "romantic", "love ballad" -> DjIaEngine.Mood.ROMANTIC
+        "angry", "aggressive" -> DjIaEngine.Mood.AGGRESSIVE
+        "sad", "blues" -> DjIaEngine.Mood.SAD
+        else -> null
     }
 
     data class Metrics(
@@ -114,7 +186,11 @@ class StatsViewModel(
         val activeDays: Int,
         val topSongs: List<TopSongRow>,
         val topArtists: List<TopArtistRow>,
-        val topAlbums: List<TopAlbumRow>
+        val topAlbums: List<TopAlbumRow>,
+        // D2 — top géneros del período.
+        val topGenres: List<TopGenreRow> = emptyList(),
+        // D3 — distribución de emociones (emoción → porcentaje 0..100).
+        val emotionDistribution: Map<String, Float> = emptyMap()
     )
 
     /** Períodos que el usuario puede elegir en la pantalla de estadísticas (D2). */

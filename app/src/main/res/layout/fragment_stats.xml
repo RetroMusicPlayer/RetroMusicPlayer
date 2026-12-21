@@ -343,6 +343,30 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- D2: top géneros del período -->
+            <TextView
+                android:id="@+id/tv_section_top_genres"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/stats_top_genres"
+                android:textAppearance="?android:attr/textAppearanceMedium"
+                android:textStyle="bold"
+                android:layout_marginTop="24dp"
+                android:layout_marginBottom="8dp" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_top_genres"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:nestedScrollingEnabled="false"
+                android:layout_marginBottom="24dp"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
+            <!-- D3: tarjeta de distribución de emociones del período -->
+            <include
+                android:id="@+id/include_emotions"
+                layout="@layout/card_stats_emotions" />
+
             <!-- Indicador sutil de modo privado (punto de color) -->
             <View
                 android:id="@+id/view_private_indicator"

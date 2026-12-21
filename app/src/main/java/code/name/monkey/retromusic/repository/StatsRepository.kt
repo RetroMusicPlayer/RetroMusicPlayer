@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.repository
 
+import code.name.monkey.retromusic.db.GenreAggRow
 import code.name.monkey.retromusic.db.PlayEventDao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -60,6 +61,42 @@ class StatsRepository(private val playEventDao: PlayEventDao) {
         playEventDao.getEvents(fromMs, toMs, includeVault)
             .groupBy { it.artist }
             .size
+
+    // ── top géneros (D2) ────────────────────────────────────────────────────
+
+    /**
+     * Top géneros del período, ordenados por reproducciones descendente.
+     *
+     * El agregado bruto lo hace SQLite con [code.name.monkey.retromusic.db.PlayEventDao.genreAggregate]
+     * (barato, una fila por género). Acá se unifican variantes que difieren solo por
+     * mayúsculas/espacios (p. ej. "Rock" y "rock") y se respetan `includeVault`:
+     * en modo público nunca aparecen géneros del baúl.
+     */
+    suspend fun topGenres(
+        fromMs: Long,
+        toMs: Long,
+        limit: Int,
+        includeVault: Boolean
+    ): List<TopGenreRow> {
+        val rows = playEventDao.genreAggregate(fromMs, toMs, includeVault)
+        // Fusionar variantes que difieren solo por mayúsculas y espacios laterales.
+        val merged = rows.groupBy { normalizeGenre(it.genre) }
+            .map { (genre, aggRows) ->
+                TopGenreRow(
+                    genre = genre,
+                    plays = aggRows.sumOf { it.plays },
+                    minutes = aggRows.sumOf { it.msPlayed } / 60_000L
+                )
+            }
+            .sortedByDescending { it.plays }
+            .thenBy { it.genre }
+            .take(limit)
+        return merged
+    }
+
+    /** Normaliza un nombre de género para la UI (minúsculas, espacios recortados). */
+    private fun normalizeGenre(genre: String): String =
+        genre.trim().lowercase()
 
     // ── observables ─────────────────────────────────────────────────────────
 
@@ -224,6 +261,13 @@ data class TopArtistRow(
 data class TopAlbumRow(
     val album: String,
     val artist: String,
+    val plays: Int,
+    val minutes: Long
+)
+
+/** Top género agregado (D2). */
+data class TopGenreRow(
+    val genre: String,
     val plays: Int,
     val minutes: Long
 )
