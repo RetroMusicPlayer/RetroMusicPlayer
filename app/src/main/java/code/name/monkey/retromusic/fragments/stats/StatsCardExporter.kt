@@ -46,12 +46,13 @@ object StatsCardExporter {
         val file = saveBitmapToCache(context, bitmap)
         val uri = FileProvider.getUriForFile(context, context.packageName, file)
 
+        // ShareCompat.IntentBuilder no expone addFlags: se aplica sobre el Intent ya construido.
         val intent = ShareCompat.IntentBuilder.from(context as FragmentActivity)
             .setType("image/png")
             .setStream(uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .setSubject(context.getString(R.string.stats_share_subject))
             .intent
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
         context.startActivity(
             Intent.createChooser(intent, context.getString(R.string.stats_share))
