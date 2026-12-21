@@ -16,6 +16,9 @@ package code.name.monkey.retromusic.fragments.stats
 
 import androidx.lifecycle.*
 import code.name.monkey.retromusic.repository.StatsRepository
+import code.name.monkey.retromusic.repository.TopAlbumRow
+import code.name.monkey.retromusic.repository.TopArtistRow
+import code.name.monkey.retromusic.repository.TopSongRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -108,9 +111,9 @@ class StatsViewModel(
         val distinctArtists: Int,
         val skipRate: Float,
         val activeDays: Int,
-        val topSongs: List<StatsRepository.TopSongRow>,
-        val topArtists: List<StatsRepository.TopArtistRow>,
-        val topAlbums: List<StatsRepository.TopAlbumRow>
+        val topSongs: List<TopSongRow>,
+        val topArtists: List<TopArtistRow>,
+        val topAlbums: List<TopAlbumRow>
     )
 
     companion object {

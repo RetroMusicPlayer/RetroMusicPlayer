@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.repository
 
 import code.name.monkey.retromusic.db.PlayEventDao
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * Repositorio de estadísticas offline tipo Wrapped.

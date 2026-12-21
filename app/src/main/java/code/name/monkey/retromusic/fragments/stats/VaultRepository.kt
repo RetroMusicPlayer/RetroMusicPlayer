@@ -170,9 +170,9 @@ class VaultRepository(
      */
     private fun copyAndDigest(input: InputStream, dest: File): Pair<Long, String> {
         val digest = MessageDigest.getInstance("SHA-256")
+        var total = 0L
         FileOutputStream(dest).use { out ->
             val buffer = ByteArray(8192)
-            var total = 0L
             var read: Int
             while (input.read(buffer).also { read = it } != -1) {
                 if (read > 0) {
