@@ -18,10 +18,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.net.Uri
-import android.os.Environment
+import android.view.View
+import androidx.core.app.ShareCompat
 import androidx.core.content.FileProvider
-import androidx.core.widget.ShareCompat
+import androidx.fragment.app.FragmentActivity
+import code.name.monkey.retromusic.R
 import java.io.File
 import java.io.FileOutputStream
 
@@ -40,22 +41,24 @@ object StatsCardExporter {
      *
      * [context] debe ser una Activity para lanzar el intent de compartir.
      */
-    fun exportAndShare(context: Context, root: android.view.View) {
+    fun exportAndShare(context: Context, root: View) {
         val bitmap = drawViewToBitmap(root)
         val file = saveBitmapToCache(context, bitmap)
         val uri = FileProvider.getUriForFile(context, context.packageName, file)
 
-        val intent = ShareCompat.IntentBuilder.from(context as androidx.fragment.app.FragmentActivity)
+        val intent = ShareCompat.IntentBuilder.from(context as FragmentActivity)
             .setType("image/png")
             .setStream(uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .setSubject(context.getString(code.name.monkey.retromusic.R.string.stats_share_subject))
+            .setSubject(context.getString(R.string.stats_share_subject))
             .intent
 
-        context.startActivity(Intent.createChooser(intent, context.getString(code.name.monkey.retromusic.R.string.stats_share)))
+        context.startActivity(
+            Intent.createChooser(intent, context.getString(R.string.stats_share))
+        )
     }
 
-    private fun drawViewToBitmap(view: android.view.View): Bitmap {
+    private fun drawViewToBitmap(view: View): Bitmap {
         view.measure(
             View.MeasureSpec.makeMeasureSpec(view.width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(view.height, View.MeasureSpec.EXACTLY)

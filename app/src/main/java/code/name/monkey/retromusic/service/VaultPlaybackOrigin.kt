@@ -14,9 +14,6 @@
  */
 package code.name.monkey.retromusic.service
 
-import code.name.monkey.retromusic.db.PlayEventRecorder
-import code.name.monkey.retromusic.db.PlayEventEntity
-
 /**
  * Origen de reproducción cuando suena una pista del baúl privado.
  *

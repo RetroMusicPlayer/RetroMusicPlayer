@@ -15,38 +15,21 @@
 package code.name.monkey.retromusic.service
 
 import android.content.Context
-import androidx.media3.common.MediaItem
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.FileDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import java.io.File
 
 /**
- * DataSource para archivos del baúl privado.
+ * Fábrica de DataSource para los blobs del baúl privado (filesDir/vault).
  *
- * Fase 1: delega en FileDataSource sobre el blob privado (archivo dentro de filesDir/vault).
- * Fase 2: descifrar al vuelo con AES-GCM chunks / AES-CTR+HMAC para permitir seek.
- *
- * Nunca expone el path real del original ni metadata verdadera; los metadatos se manejan
- * desde MusicService con valores genéricos.
+ * Fase 1: delega en [FileDataSource] sobre el archivo privado (los blobs viven en
+ * `filesDir/vault/`, inaccesibles para otras apps).
+ * Fase 2: aquí se descifrará al vuelo (AES-GCM por chunks / AES-CTR+HMAC con seek).
  */
-class VaultDataSource(private val context: Context) : DataSource {
+class VaultDataSource(private val context: Context) : DataSource.Factory {
 
-    override fun openDataSpec(dataSpec: DataSpec): DataSpec {
-        // El URI es file://<blobPath>. Se abre directamente.
-        return dataSpec
-    }
+    private val delegate = FileDataSource.Factory()
 
-    override fun open(dataSpec: DataSpec): FileDataSource {
-        val uri = dataSpec.uri ?: throw IllegalArgumentException("URI nulo")
-        val file = File(uri.path ?: throw IllegalArgumentException("path nulo"))
-        return FileDataSource(file)
-    }
-
-    override fun close() {
-        // Nada que cerrar a nivel de fábrica.
-    }
+    override fun createDataSource(): DataSource = delegate.createDataSource()
 
     companion object {
         fun createFor(context: Context): VaultDataSource = VaultDataSource(context)

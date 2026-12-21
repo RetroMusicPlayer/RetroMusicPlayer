@@ -114,4 +114,9 @@ class PlayEventRecorder(
 
     /** Devuelve true si hay un evento abierto (pista sonando ahora). */
     fun hasCurrent(): Boolean = current != null
+
+    companion object {
+        const val SOURCE_QUEUE = PlayEventEntity.SOURCE_QUEUE
+        const val SOURCE_VAULT = PlayEventEntity.SOURCE_VAULT
+    }
 }

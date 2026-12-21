@@ -15,16 +15,15 @@
 package code.name.monkey.retromusic.fragments.stats
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.GestureDetector
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
-import androidx.core.view.MenuHost
-import androidx.core.view.MenuProvider
-import androidx.lifecycle.Lifecycle
+import android.widget.TextView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.FragmentStatsBinding
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
@@ -33,80 +32,85 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 /**
  * Pantalla de estadísticas tipo Wrapped (MVP).
  *
- * Muestra métricas agregadas sobre [PlayEventEntity]:
  * - pública por defecto (sin canciones del baúl);
- * - privada con el gesto de tres toques en zona designada (esquina superior derecha,
- *   sin botón visible, indicador sutil).
- *
- * Incluye FAB para compartir la tarjeta como imagen (PNG) vía [StatsCardExporter].
+ * - privada con el gesto de tres toques sobre la zona designada (esquina superior derecha,
+ *   sin botón visible, indicador sutil);
+ * - FAB para exportar la tarjeta como imagen PNG.
  */
-class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats),
-    MenuProvider, View.OnTouchListener {
+class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
 
     private var _binding: FragmentStatsBinding? = null
     private val binding get() = _binding!!
 
-    private val statsViewModel by viewModel<StatsViewModel>()
+    private val statsViewModel: StatsViewModel by viewModel()
 
-    private lateinit var songsAdapter: ArrayAdapter<String>
-    private lateinit var artistsAdapter: ArrayAdapter<String>
+    private val songsAdapter = SimpleTextAdapter()
+    private val artistsAdapter = SimpleTextAdapter()
 
-    /** Detector de gesto: 3 taps en <1200 ms en zona designada → modo privado. */
+    /** Detector de gesto: 3 taps en <1200 ms → modo privado. */
     private lateinit var gestureDetector: GestureDetector
     private var lastTapTime = 0L
     private var tapCount = 0
 
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentStatsBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val menuHost: MenuHost = requireActivity()
-        menuHost.addMenuProvider(this, viewLifecycleOwner, Lifecycle.State.STARTED)
-
-        // Toolbar como ActionBar (tema oscuro del AppBarLayout).
-        val activity = requireActivity()
-        if (activity is AppCompatActivity) {
-            activity.setSupportActionBar(binding.toolbar)
-            activity.supportActionBar?.setDisplayHomeAsUpEnabled(false)
-            activity.supportActionBar?.setDisplayShowHomeEnabled(false)
-        }
         binding.collapsingToolbar.title = getString(R.string.stats_title)
 
-        songsAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_list_item_1)
-        artistsAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_list_item_1)
-
+        binding.rvTopSongs.layoutManager = LinearLayoutManager(requireContext())
         binding.rvTopSongs.adapter = songsAdapter
+        binding.rvTopArtists.layoutManager = LinearLayoutManager(requireContext())
         binding.rvTopArtists.adapter = artistsAdapter
 
         binding.viewPrivateIndicator.visibility = View.GONE
 
-        // Zona designada para los 3 toques: tercio superior derecho del fragment.
-        binding.root.setOnTouchListener(this)
-        gestureDetector = GestureDetector(requireContext(), object :
-            GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapUp(e: MotionEvent): Boolean {
-                handleTap(e)
-                return true
+        // Zona designada para los 3 toques: overlay transparente esquina superior derecha.
+        gestureDetector = GestureDetector(
+            requireContext(),
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
+                    handleTap()
+                    return true
+                }
             }
-        })
+        )
+        binding.viewGestureZone.setOnTouchListener { _, event ->
+            gestureDetector.onTouchEvent(event)
+        }
 
-        // FAB: compartir tarjeta como imagen.
+        // FAB: exportar y compartir la tarjeta como imagen.
         binding.fabShare.setOnClickListener {
-            StatsCardExporter.exportAndShare(activity, binding.root)
+            StatsCardExporter.exportAndShare(requireActivity(), binding.root)
         }
 
         statsViewModel.metrics.observe(viewLifecycleOwner) { metrics ->
             if (metrics == null) return@observe
-            binding.tvTotalMinutes.text = getString(R.string.stats_minutes, metrics.totalMinutes)
-            binding.tvSongs.text = getString(R.string.stats_songs_count, metrics.distinctSongs)
-            binding.tvArtists.text = getString(R.string.stats_artists_count, metrics.distinctArtists)
-            binding.tvDays.text = getString(R.string.stats_days_count, metrics.activeDays)
+            binding.tvTotalMinutes.text =
+                getString(R.string.stats_minutes, metrics.totalMinutes)
+            binding.tvSongs.text =
+                getString(R.string.stats_songs_count, metrics.distinctSongs)
+            binding.tvArtists.text =
+                getString(R.string.stats_artists_count, metrics.distinctArtists)
+            binding.tvDays.text =
+                getString(R.string.stats_days_count, metrics.activeDays)
+            binding.tvSkipRate.text =
+                getString(R.string.stats_skip_rate, (metrics.skipRate * 100).toInt())
 
-            val songs = metrics.topSongs.map { "$it.title — ${it.artist} (${it.plays}x)" }
-            val artistLines = metrics.topArtists.map { "${it.artist} (${it.plays}x)" }
-            songsAdapter.clear(); songsAdapter.addAll(songs); songsAdapter.notifyDataSetChanged()
-            artistsAdapter.clear(); artistsAdapter.addAll(artistLines); artistsAdapter.notifyDataSetChanged()
-
-            binding.tvSkipRate.text = getString(R.string.stats_skip_rate, (metrics.skipRate * 100).toInt())
+            songsAdapter.submit(
+                metrics.topSongs.map { "${it.title} — ${it.artist} (${it.plays}x)" }
+            )
+            artistsAdapter.submit(
+                metrics.topArtists.map { "${it.artist} (${it.plays}x)" }
+            )
         }
 
         statsViewModel.includeVault.observe(viewLifecycleOwner) { isPrivate ->
@@ -114,35 +118,21 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats),
                 if (isPrivate == true) View.VISIBLE else View.GONE
         }
 
-        statsViewModel.loading.observe(viewLifecycleOwner) { /* placeholder */ }
-
         // Rango predeterminado: último año.
-        val (from, to) = StatsViewModel.Companion.defaultRange()
+        val (from, to) = StatsViewModel.defaultRange()
         statsViewModel.setRange(from, to)
     }
 
     /**
      * Gesto de tres toques: activa/desactiva el modo privado.
-     * Zona designada: tercio superior derecho de la pantalla. Ventana de 1200 ms entre taps.
-     * No hay botón visible: el único indicador es el punto de color sutil al activarse.
+     *
+     * La zona ya está garantizada por [binding.viewGestureZone]; aquí solo se cuenta
+     * la ráfaga dentro de una ventana de 1200 ms. No hay botón visible: el único
+     * indicador es el punto sutil al activarse.
      */
-    private fun handleTap(e: MotionEvent): Boolean {
-        val now = System.currentTimeMillis()
-        val width = binding.root.width
-        val height = binding.root.height
-        val inZone = e.x > width * 0.6f && e.y < height * 0.33f
-
-        if (!inZone) {
-            tapCount = 0
-            lastTapTime = 0L
-            return true
-        }
-
-        if (lastTapTime == 0L || now - lastTapTime > 1200) {
-            tapCount = 1
-        } else {
-            tapCount++
-        }
+    private fun handleTap() {
+        val now = SystemClock.uptimeMillis()
+        tapCount = if (lastTapTime == 0L || now - lastTapTime > 1200) 1 else tapCount + 1
         lastTapTime = now
 
         if (tapCount >= 3) {
@@ -150,18 +140,10 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats),
             lastTapTime = 0L
             statsViewModel.togglePrivateMode()
         }
-        return true
     }
 
-    override fun onTouch(v: View?, event: MotionEvent?): Boolean {
-        if (event != null) {
-            gestureDetector.onTouchEvent(event)
-        }
-        return true
-    }
-
+    // MenuProvider (heredado de AbsMainActivityFragment): sin ítems de menú; el FAB cubre la acción.
     override fun onCreateMenu(menu: android.view.Menu, menuInflater: android.view.MenuInflater) {
-        // Sin ítems de menú por ahora (el FAB de compartir cubre la acción principal).
     }
 
     override fun onMenuItemSelected(menuItem: android.view.MenuItem): Boolean = false
@@ -170,4 +152,39 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats),
         super.onDestroyView()
         _binding = null
     }
+}
+
+/** Adapter mínimo de una columna de texto para las listas "Top". */
+private class SimpleTextAdapter : RecyclerView.Adapter<SimpleTextAdapter.RowHolder>() {
+
+    private val items = mutableListOf<String>()
+
+    fun submit(newItems: List<String>) {
+        items.clear()
+        items.addAll(newItems)
+        notifyDataSetChanged()
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowHolder {
+        val textView = TextView(parent.context).apply {
+            layoutParams = RecyclerView.LayoutParams(
+                RecyclerView.LayoutParams.MATCH_PARENT,
+                RecyclerView.LayoutParams.WRAP_CONTENT
+            )
+            setPadding(0, dp(parent.context, 6), 0, dp(parent.context, 6))
+            textSize = 15f
+        }
+        return RowHolder(textView)
+    }
+
+    override fun onBindViewHolder(holder: RowHolder, position: Int) {
+        holder.textView.text = items[position]
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    class RowHolder(val textView: TextView) : RecyclerView.ViewHolder(textView)
+
+    private fun dp(context: android.content.Context, value: Int): Int =
+        (value * context.resources.displayMetrics.density).toInt()
 }

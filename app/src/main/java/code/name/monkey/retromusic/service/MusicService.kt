@@ -1188,7 +1188,9 @@ class MusicService : MediaBrowserServiceCompat(),
                     }
                     songPlayCountHelper.notifySongChanged(currentSong)
                     storage.saveSong(currentSong)
-                    playEventRecorder.trackStarted(currentSong)
+                    serviceScope.launch(IO) {
+                        playEventRecorder.trackStarted(currentSong)
+                    }
                 }
             }
 

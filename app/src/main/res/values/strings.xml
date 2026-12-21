@@ -553,4 +553,5 @@
     <string name="vault_pick_folder">Elegir carpeta</string>
     <string name="vault_pick_files">Elegir archivos</string>
     <string name="vault_confirm_note">El baúl es privado: solo vos podés ver sus canciones</string>
+    <string name="vault_added_files">%1$d archivos agregados al baúl</string>
 </resources>

@@ -37,7 +37,7 @@ class StatsRepository(private val playEventDao: PlayEventDao) {
     // ── conteos totales ──────────────────────────────────────────────────────
 
     suspend fun countEvents(fromMs: Long, toMs: Long, includeVault: Boolean): Long =
-        playEventDao.countEvents(fromMs, toMs, includeVault)
+        playEventDao.countEvents(fromMs, toMs, includeVault).toLong()
 
     // ── minutos totales reproducidos ─────────────────────────────────────────
 

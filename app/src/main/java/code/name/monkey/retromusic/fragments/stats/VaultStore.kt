@@ -74,11 +74,4 @@ object VaultStore {
             false
         }
     }
-
-    companion object {
-        @Volatile private var instance: VaultStore? = null
-        fun getInstance(): VaultStore = instance ?: synchronized(this) {
-            instance ?: VaultStore().also { instance = it }
-        }
-    }
 }

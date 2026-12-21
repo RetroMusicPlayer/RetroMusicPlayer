@@ -300,4 +300,15 @@
         android:src="@drawable/ic_share"
         app:tint="@android:color/white" />
 
+    <!-- Zona designada para el gesto de 3 toques (esquina superior derecha, invisible). -->
+    <View
+        android:id="@+id/view_gesture_zone"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
+        android:layout_gravity="top|end"
+        android:background="@android:color/transparent"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="@null" />
+
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
