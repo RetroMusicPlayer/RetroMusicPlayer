@@ -104,7 +104,7 @@
 | I2 | Build local aarch64 | ⛔ | `aapt2` x86-64; JDK 21 y SDK 36 ausentes |
 | I6 | **APK generado** | ✅ | `app-normal-debug.apk` (~19.5 MB, firmado v2/v3, minSdk 24). Run 50814024696 SUCCESS (commit `1a3b5d5`, fix crash bottom-nav). SHA-256 `3e55b747…`. En `/public/projects/RetroMusicPlayer-APK/RetroMusicPlayer-stats-vault-debug.apk` |
 | I3 | Tests | 💡 | El repo no trae suite |
-| I4 | Rate limiter HTTP | 📐 | AcoustID 3/s, MB 1/s, LRCLIB ~45/min |
+| I4 | Rate limiter HTTP | ✅ | AcoustID 3/s, MB 1/s, LRCLIB ~45/min | **`network/HttpRateLimiter.kt`**: `acquire()` serializa por servicio (MB 1100 ms, LRCLIB 1500 ms, portadas 700 ms) y `withRetryOnRateLimit()` reintenta 429/503/502/408 con backoff exponencial + jitter, respetando `Retry-After`. Aplicado a los 5 puntos de `MetadataRepository`. Pendiente: envolver también AcoustID y el futuro scrobbling |
 | I5 | Cache de metadata/portadas | 💡 | Coil + disco con TTL |
 
 ---

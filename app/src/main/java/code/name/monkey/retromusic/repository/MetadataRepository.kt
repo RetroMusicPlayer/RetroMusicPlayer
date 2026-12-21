@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.repository
 
 import android.util.LruCache
 import code.name.monkey.retromusic.network.CoverArtService
+import code.name.monkey.retromusic.network.HttpRateLimiter
 import code.name.monkey.retromusic.network.LrclibService
 import code.name.monkey.retromusic.network.LrclibTrack
 import code.name.monkey.retromusic.network.MbRecording
@@ -50,8 +51,10 @@ data class TrackMetadata(
  *
  * Reglas:
  * - Todo se ejecuta en [Dispatchers.IO] y nunca lanza excepciones hacia la UI: error = null.
- * - 429 (rate limit) → null inmediato. El interceptor central de I4 (backoff/retry) se agregará
- *   después de forma transversal; acá sólo cortamos para no agravar el limit.
+ * - I4 activo: cada llamada externa pasa por [HttpRateLimiter], que espera el intervalo
+ *   mínimo por servicio (MusicBrainz ~1 req/s, LRCLIB ~45/min) y reintenta con backoff
+ *   exponencial + jitter cuando la API pide tolerancia (429/503/502/408), respetando
+ *   `Retry-After`. Si tras los intentos sigue mal, devolvemos null y la UI degrada.
  * - Caché en memoria LRU de 32 entradas: la caché persistente (Room) entra con el núcleo DJ IA.
  * - Las claves se normalizan (lowercase + trim, sin acentos) para no duplicar por mayúsculas.
  */
@@ -82,20 +85,30 @@ class MetadataRepository(
 
         try {
             // limit=5 (el default del servicio es 1) para poder elegir por scoring.
-            val response = mbSearch.searchRecordings(buildMbQuery(title, artist), limit = 5)
+            // I4: cada llamada pasa por el limitador (MusicBrainz pide ~1 req/s).
+            val response = HttpRateLimiter.withRetryOnRateLimit {
+                HttpRateLimiter.acquire(
+                    HttpRateLimiter.MUSICBRAINZ,
+                    HttpRateLimiter.MUSICBRAINZ_INTERVAL_MS
+                )
+                mbSearch.searchRecordings(buildMbQuery(title, artist), limit = 5)
+            } ?: return@withContext null
             val candidates = response.results.orEmpty()
             val best = candidates.maxByOrNull { scoreMb(it, title, artist, durationSeconds) }
                 ?: return@withContext null
             if (best.id.isNullOrBlank()) return@withContext null
             if (scoreMb(best, title, artist, durationSeconds) <= 0.5) return@withContext null
 
-            // Enriquecimiento best-effort: si falla, nos quedamos con lo que dio la búsqueda.
+            // Enriquecimiento best-effort: si falla (o nos bannean), nos quedamos con
+            // lo que dio la búsqueda. El 429 ya lo absorbe el limitador devolviendo null.
             val enriched: MbRecording? = try {
-                mb.getRecording(best.id!!)
-            } catch (e: HttpException) {
-                // 429: no insistimos; el interceptor central de I4 se encargará después.
-                if (e.code() == 429) return@withContext null
-                null
+                HttpRateLimiter.withRetryOnRateLimit {
+                    HttpRateLimiter.acquire(
+                        HttpRateLimiter.MUSICBRAINZ,
+                        HttpRateLimiter.MUSICBRAINZ_INTERVAL_MS
+                    )
+                    mb.getRecording(best.id!!)
+                }
             } catch (e: Exception) {
                 null
             }
@@ -115,14 +128,17 @@ class MetadataRepository(
                 ?: release?.date?.take(4)?.toIntOrNull()
 
             val coverUrl = try {
-                covers.fetchBestCover(
-                    mbid = best.id,
-                    title = enriched?.title?.takeIf { it.isNotBlank() } ?: best.title ?: title,
-                    artist = artistName
-                )
-            } catch (e: HttpException) {
-                if (e.code() == 429) return@withContext null
-                null
+                HttpRateLimiter.withRetryOnRateLimit {
+                    HttpRateLimiter.acquire(
+                        HttpRateLimiter.COVER_ART,
+                        HttpRateLimiter.COVER_ART_INTERVAL_MS
+                    )
+                    covers.fetchBestCover(
+                        mbid = best.id,
+                        title = enriched?.title?.takeIf { it.isNotBlank() } ?: best.title ?: title,
+                        artist = artistName
+                    )
+                }
             } catch (e: Exception) {
                 null
             }
@@ -144,7 +160,7 @@ class MetadataRepository(
             metadataCache.put(key, metadata)
             metadata
         } catch (e: HttpException) {
-            // 429 u otros códigos: I4 agregará el interceptor central; acá sólo degradamos.
+            // Otros errores HTTP: el limitador ya intentó los rate-limit; acá sólo degradamos.
             null
         } catch (e: Exception) {
             null
@@ -173,17 +189,20 @@ class MetadataRepository(
             var track: LrclibTrack? = if (artist.isBlank()) {
                 null // `/api/get` exige artist_name; se intenta sólo la búsqueda por título.
             } else {
+                // I4: el 429/503 lo reintenta el limitador; el 404 (no existe) cae al search.
                 try {
-                    lrclib.get(
-                        artistName = artist,
-                        trackName = title,
-                        albumName = album?.takeIf { it.isNotBlank() },
-                        duration = lrclibDuration
-                    )
-                } catch (e: HttpException) {
-                    // 429/503: cortamos (hay Retry-After; I4 lo manejará). 404/5xx: fallback.
-                    if (e.code() == 429 || e.code() == 503) return@withContext null
-                    null
+                    HttpRateLimiter.withRetryOnRateLimit {
+                        HttpRateLimiter.acquire(
+                            HttpRateLimiter.LRCLIB,
+                            HttpRateLimiter.LRCLIB_INTERVAL_MS
+                        )
+                        lrclib.get(
+                            artistName = artist,
+                            trackName = title,
+                            albumName = album?.takeIf { it.isNotBlank() },
+                            duration = lrclibDuration
+                        )
+                    }
                 } catch (e: Exception) {
                     null
                 }
@@ -191,10 +210,13 @@ class MetadataRepository(
 
             if (track == null) {
                 val results = try {
-                    lrclib.search("$title $artist".trim())
-                } catch (e: HttpException) {
-                    if (e.code() == 429 || e.code() == 503) return@withContext null
-                    emptyList()
+                    HttpRateLimiter.withRetryOnRateLimit {
+                        HttpRateLimiter.acquire(
+                            HttpRateLimiter.LRCLIB,
+                            HttpRateLimiter.LRCLIB_INTERVAL_MS
+                        )
+                        lrclib.search("$title $artist".trim())
+                    } ?: emptyList()
                 } catch (e: Exception) {
                     emptyList()
                 }
@@ -216,7 +238,7 @@ class MetadataRepository(
             wordSyncCache.put(key, wordSynced)
             lyrics to wordSynced
         } catch (e: HttpException) {
-            // 429 u otros códigos: se documenta arriba, el interceptor central de I4 vendrá después.
+            // Otros errores HTTP: se documenta arriba; el limitador ya cubre los rate-limit.
             null
         } catch (e: Exception) {
             null
