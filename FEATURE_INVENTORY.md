@@ -16,7 +16,7 @@
 | A2 | Corrección de artista | Detectar artista equivocado y corregir | 🚧 | Shazam + MusicBrainz | AcoustID, IA audio | 47 conflictos en Music2; 33 aplicados |
 | A3 | Corrección de álbum/año/track/disco | Completar y normalizar | ✅ | MusicBrainz | Deezer/iTunes | 654 metadatos seguros aplicados |
 | A4 | Editor de tags avanzado | Batch, diff/preview, undo, ReplayGain, BPM, comment, custom | 📐 | jaudiotagger (`TagWriter.kt`) | — | Punto único: `TagWriter.writeTagsToFiles` |
-| A5 | Portadas en máxima calidad | Cover Art Archive → Deezer → iTunes → Fanart.tv | ✅/🚧 | CAA | Deezer 1000px, iTunes 1000px | 1126/1270 con portada; 841 ≥1000px |
+| A5 | Portadas en máxima calidad | Cover Art Archive → Deezer → iTunes → Fanart.tv | ✅ | CAA | Deezer 1000px, iTunes 1000px | **Cableado 21-dic**: `CoverArtService.fetchBestCover` (CAA `front-500` → Deezer `cover_xl` → iTunes `1000x1000bb`, valida con HEAD/GET sin cargar la imagen) y el botón «Buscar metadatos» la carga al editor con el pipeline Glide+paleta existente. Fanart.tv/TheAudioDB (A6) sigue pendiente |
 | A6 | Portadas de artista/fondos/logos | Fanart.tv, TheAudioDB | 💡 | Fanart.tv | TheAudioDB | Requiere MBID |
 | A7 | Backup/undo de tags | Snapshot antes de escribir; restaurar | ✅ | JSON backups TagFlow | Room/DB | Ya usado en Music2 |
 | A8 | SAF para Android 10+ | Escribir tags en archivos no accesibles por path | 📐 | DocumentFile/SAF | MediaStore | `activities/saf`, `SAFUtil` |
@@ -28,7 +28,7 @@
 |---|---|---|---|---|---|---|
 | B1 | Letras embebidas | USLT / `©lyr` | ✅ | TagFlow scripts | jaudiotagger | 928/1270 |
 | B2 | Letras sincronizadas | SYLT / LRC | ✅/🚧 | LRCLIB | Megalobiz, Musixmatch | 383/1270 |
-| B3 | Descarga online | `LyricsService.kt` sin usar | 📐 | LRCLIB | lyrics.ovh, Megalobiz | Punto de enganche listo |
+| B3 | Descarga online | `LyricsService.kt` sin usar | ✅ | LRCLIB | lyrics.ovh, Megalobiz | **Cableado 21-dic**: `LrclibService` + `MetadataRepository.fetchLyrics` + botón «Buscar metadatos» en `SongTagEditorActivity` (llena el campo de letra, distingue sincronizada/común, instrumental → `[Instrumental]`) |
 | B4 | Edición manual | Letra normal y sincronizada | ✅ | Repo | — | Ya existe en RetroMusicPlayer |
 | B5 | Traducciones | LRC con traducción | 💡 | NetEase (experimental) | — | Legalidad dudosa |
 
@@ -51,7 +51,7 @@
 | D2 | Wrapped diario/semanal/mensual/anual | Tarjetas, transiciones, top artists/songs/albums/genres/minutes | 🚧 | Room + UI XML | — | MVP: tarjetas de resumen + top 5 (sin transiciones ni selector de período aún) |
 | D3 | Emociones/mood | Tags de mood con IA | 💡 | PANNs/Essentia | — | Regla 3 |
 | D4 | Stats públicas vs baúl | Flag `in_vault`; vista privada con 3 toques | ✅ | Room + UI | — | `includeVault` + gesto 3 toques (J5) |
-| D5 | Exportar Wrapped | Imagen/CSV/JSON | 🚧 | Canvas/Bitmap | Share Instagram Story | `StatsCardExporter` (PNG vía FileProvider+ShareCompat). CSV/JSON pendiente |
+| D5 | Exportar Wrapped | Imagen/CSV/JSON | ✅ | Canvas/Bitmap | Share Instagram Story | PNG (`StatsCardExporter`, FAB) + **CSV y JSON (`StatsDataExporter`, overflow de stats)** vía FileProvider+ShareCompat. El CSV lleva una fila por reproducción con género/duración/completada/saltada/origen; el JSON agrega resumen y tops. Respeta `includeVault`: en modo público nunca exporta el baúl |
 | D6 | Stats desde ListenBrainz/Last.fm | Historial y agregados | 💡 | ListenBrainz | Last.fm (Pro) | Ver `alternatives.md` |
 
 ## E. Scrobbling

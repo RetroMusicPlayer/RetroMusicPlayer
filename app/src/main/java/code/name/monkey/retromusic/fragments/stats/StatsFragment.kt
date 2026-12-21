@@ -22,12 +22,18 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.FragmentStatsBinding
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
+import code.name.monkey.retromusic.repository.StatsRepository
+import code.name.monkey.retromusic.extensions.showToast
+import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 /**
@@ -44,6 +50,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
     private val binding get() = _binding!!
 
     private val statsViewModel: StatsViewModel by viewModel()
+    private val statsRepository by inject<StatsRepository>()
 
     private val songsAdapter = SimpleTextAdapter()
     private val artistsAdapter = SimpleTextAdapter()
@@ -150,11 +157,54 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         }
     }
 
-    // MenuProvider (heredado de AbsMainActivityFragment): sin ítems de menú; el FAB cubre la acción.
+    // MenuProvider heredado de AbsMainActivityFragment: el PNG lo cubre el FAB y
+    // acá van las dos salidas de datos (D5).
     override fun onCreateMenu(menu: android.view.Menu, menuInflater: android.view.MenuInflater) {
+        menuInflater.inflate(R.menu.menu_stats, menu)
     }
 
-    override fun onMenuItemSelected(menuItem: android.view.MenuItem): Boolean = false
+    override fun onMenuItemSelected(menuItem: android.view.MenuItem): Boolean =
+        when (menuItem.itemId) {
+            R.id.action_export_csv -> {
+                exportData(asJson = false)
+                true
+            }
+            R.id.action_export_json -> {
+                exportData(asJson = true)
+                true
+            }
+            else -> false
+        }
+
+    /**
+     * Arma y comparte el archivo. Usa el MISMO rango y el MISMO modo público/privado
+     * que la pantalla muestra, para que lo exportado coincida con lo que se ve.
+     */
+    private fun exportData(asJson: Boolean) {
+        val from = statsViewModel.fromMs.value ?: 0L
+        val to = statsViewModel.toMs.value ?: System.currentTimeMillis()
+        val includeVault = statsViewModel.includeVault.value ?: false
+        val activity = requireActivity()
+        lifecycleScope.launch {
+            val events = statsRepository.getEvents(from, to, includeVault)
+            if (events.isEmpty()) {
+                showToast(R.string.stats_export_empty, Toast.LENGTH_LONG)
+                return@launch
+            }
+            if (asJson) {
+                StatsDataExporter.exportJson(
+                    activity,
+                    events,
+                    statsViewModel.metrics.value,
+                    from,
+                    to,
+                    includeVault
+                )
+            } else {
+                StatsDataExporter.exportCsv(activity, events, from, to, includeVault)
+            }
+        }
+    }
 
     override fun onDestroyView() {
         super.onDestroyView()

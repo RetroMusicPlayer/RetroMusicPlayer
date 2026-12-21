@@ -140,6 +140,20 @@ class StatsRepository(private val playEventDao: PlayEventDao) {
         return byAlbum
     }
 
+    /**
+     * Eventos crudos del rango, ya mapeados a [PlayEventRow].
+     *
+     * Lo usa el export CSV/JSON (D5): la UI observa con [observeEvents] y el export
+     * pide una foto fija. Respeta `includeVault`, así que en modo público nunca
+     * devuelve reproducciones del baúl.
+     */
+    suspend fun getEvents(
+        fromMs: Long,
+        toMs: Long,
+        includeVault: Boolean
+    ): List<PlayEventRow> =
+        playEventDao.getEvents(fromMs, toMs, includeVault).map { PlayEventRow.from(it) }
+
     /** Rate de skip: fracción de eventos marcados como skipped. */
     suspend fun skipRate(fromMs: Long, toMs: Long, includeVault: Boolean): Float {
         val events = playEventDao.getEvents(fromMs, toMs, includeVault)
@@ -162,6 +176,8 @@ data class PlayEventRow(
     val title: String,
     val artist: String,
     val album: String,
+    /** Género tal cual se registró al reproducir; vacío si el tag no traía género. */
+    val genre: String = "",
     val startedAt: Long,
     val msPlayed: Long,
     val completed: Boolean,
@@ -176,6 +192,7 @@ data class PlayEventRow(
                 title = e.title,
                 artist = e.artist,
                 album = e.album,
+                genre = e.genre,
                 startedAt = e.startedAt,
                 msPlayed = e.msPlayed,
                 completed = e.completed,

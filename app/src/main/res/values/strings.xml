@@ -615,4 +615,10 @@
     <string name="dj_analyze_no_lyrics">Sin letra en el archivo: se analizó solo el título.</string>
     <string name="dj_analyze_apply_genre">Usar el género sugerido</string>
     <string name="dj_analyze_genre_applied">Género aplicado.</string>
+
+    <!-- D5 — exportar las estadísticas -->
+    <string name="stats_export_csv">Exportar CSV (reproducciones)</string>
+    <string name="stats_export_json">Exportar JSON (resumen y reproducciones)</string>
+    <string name="stats_export_subject">Estadísticas de RetroMusicPlayer (%1$d reproducciones)</string>
+    <string name="stats_export_empty">Todavía no hay reproducciones guardadas en este período.</string>
 </resources>
