@@ -54,6 +54,25 @@ class VaultRepository(
 
     suspend fun findBySha256(sha256: String): VaultItemEntity? = vaultItemDao.findBySha256(sha256)
 
+    suspend fun findById(id: Long): VaultItemEntity? = vaultItemDao.findById(id)
+
+    suspend fun listByIds(ids: List<Long>): List<VaultItemEntity> =
+        if (ids.isEmpty()) emptyList() else vaultItemDao.listByIds(ids)
+
+    /**
+     * Borra un ítem del baúl: fila de `vault_items` + blob privado en `filesDir/vault/`.
+     *
+     * Devuelve la entidad borrada (o null si no existía) para que el llamante pueda purgar la
+     * cola de reproducción vía `MusicPlayerRemote.onVaultItemDeleted(id)`. OJO (Regla 9):
+     * el llamante debe pedir confirmación explícita al usuario antes de invocar esto.
+     */
+    suspend fun deleteItem(id: Long): VaultItemEntity? {
+        val item = vaultItemDao.findById(id) ?: return null
+        vaultItemDao.deleteById(id)
+        VaultStore.deleteVaultFile(context, item.blobPath)
+        return item
+    }
+
     // ── copiar/mover al baúl ─────────────────────────────────────────────────
 
     /**

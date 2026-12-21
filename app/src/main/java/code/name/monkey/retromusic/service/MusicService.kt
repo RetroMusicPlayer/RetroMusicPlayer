@@ -77,7 +77,6 @@ import code.name.monkey.retromusic.auto.AutoMediaIDHelper
 import code.name.monkey.retromusic.auto.AutoMusicProvider
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.extensions.toMediaSessionQueue
-import code.name.monkey.retromusic.extensions.uri
 import code.name.monkey.retromusic.glide.BlurTransformation
 import code.name.monkey.retromusic.glide.RetroGlideExtension.getSongModel
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
@@ -107,6 +106,9 @@ import code.name.monkey.retromusic.util.PreferenceUtil.registerOnSharedPreferenc
 import code.name.monkey.retromusic.util.PreferenceUtil.unregisterOnSharedPreferenceChangedListener
 import code.name.monkey.retromusic.service.PlaybackOrigin
 import code.name.monkey.retromusic.service.VaultPlaybackOrigin
+import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.service.vault.VaultSongMapper
+import code.name.monkey.retromusic.service.vault.playbackUri
 import code.name.monkey.retromusic.volume.AudioVolumeObserver
 import code.name.monkey.retromusic.volume.OnAudioVolumeChangedListener
 import com.bumptech.glide.Glide
@@ -874,7 +876,9 @@ class MusicService : MediaBrowserServiceCompat(),
     fun prepareNextImpl() {
         try {
             val nextPosition = getNextPosition(false)
-            playbackManager.setNextDataSource(getSongAt(nextPosition).uri)
+            // playbackUri() resuelve la próxima pista del baúl a file:// (blob privado);
+            // CrossFadePlayer la pre-carga con ese Uri y funciona igual que con content://.
+            playbackManager.setNextDataSource(getSongAt(nextPosition).playbackUri())
             this.nextPosition = nextPosition
         } catch (ignored: Exception) {
         }
@@ -954,6 +958,34 @@ class MusicService : MediaBrowserServiceCompat(),
         notifyChange(QUEUE_CHANGED)
     }
 
+    /**
+     * Purga de la cola todas las canciones de ítems del baúl borrados (Regla 9 / F3): evita
+     * referencias colgando cuando la UI borra un ítem del baúl. Se busca por id sintético
+     * (procedencia), no por path. Si la pista actual era del baúl, [rePosition] reabre la
+     * pista en la misma posición (ahora normal) y [openCurrent] devuelve el origen a
+     * [DefaultPlaybackOrigin] automáticamente.
+     */
+    fun removeVaultSongsFromQueue(vaultItemIds: List<Long>) {
+        if (vaultItemIds.isEmpty()) {
+            return
+        }
+        val vaultSongIds = vaultItemIds.mapTo(HashSet()) { VaultSong.syntheticIdFor(it) }
+        val toRemove = ArrayList<Song>()
+        for (song in playingQueue) {
+            if (song.id in vaultSongIds) {
+                toRemove.add(song)
+            }
+        }
+        for (song in originalPlayingQueue) {
+            if (song.id in vaultSongIds && !toRemove.contains(song)) {
+                toRemove.add(song)
+            }
+        }
+        if (toRemove.isNotEmpty()) {
+            removeSongs(toRemove) // ya emite QUEUE_CHANGED
+        }
+    }
+
     private fun rePosition(deletedPosition: Int) {
         val currentPosition = getPosition()
         if (deletedPosition < currentPosition) {
@@ -983,9 +1015,20 @@ class MusicService : MediaBrowserServiceCompat(),
                         SAVED_POSITION_IN_TRACK, -1
                     )
                 if (restoredQueue.size > 0 && restoredQueue.size == restoredOriginalQueue.size && restoredPosition != -1) {
-                    originalPlayingQueue = ArrayList(restoredOriginalQueue)
-                    playingQueue = ArrayList(restoredQueue)
-                    position = restoredPosition
+                    // Las filas del baúl vuelven como Song planas (MusicPlaybackQueueStore no
+                    // las tipa); VaultSongMapper las reconvierte a VaultSong por rango de id
+                    // sintético y descarta las que ya no tienen blob (ítem borrado entre sesiones).
+                    val restoredVaultQueue = VaultSongMapper.restoreQueue(restoredQueue)
+                    val restoredVaultOriginal = VaultSongMapper.restoreQueue(restoredOriginalQueue)
+                    if (restoredVaultQueue.isEmpty()) {
+                        // Toda la cola eran canciones del baúl borradas: no restaurar nada
+                        // (degrada elegante; queuesRestored igual se marca más abajo).
+                        return@withContext
+                    }
+                    originalPlayingQueue = ArrayList(restoredVaultOriginal)
+                    playingQueue = ArrayList(restoredVaultQueue)
+                    // Tras filtrar blobs caídos, la posición guardada puede exceder la cola.
+                    position = restoredPosition.coerceIn(0, restoredVaultQueue.size - 1)
                     withContext(Main) {
                         openCurrent {
                             prepareNext()
@@ -1033,8 +1076,14 @@ class MusicService : MediaBrowserServiceCompat(),
 
     // to let other apps know whats playing. i.e. last.fm (scrobbling) or musixmatch
     fun sendPublicIntent(what: String) {
-        val intent = Intent(what.replace(RETRO_MUSIC_PACKAGE_NAME, MUSIC_PACKAGE_NAME))
         val song = currentSong
+        // Regla 8 (PROJECT_RULES): la reproducción del baúl no filtra título/artista a apps
+        // externas (scrobbler tipo last.fm, musixmatch). La UI interna usa LocalBroadcastManager
+        // (sendChangeInternal), así que esto no afecta nada dentro de la app.
+        if (song is VaultSong) {
+            return
+        }
+        val intent = Intent(what.replace(RETRO_MUSIC_PACKAGE_NAME, MUSIC_PACKAGE_NAME))
         intent.putExtra("id", song.id)
         intent.putExtra("artist", song.artistName)
         intent.putExtra("album", song.albumName)
@@ -1250,6 +1299,12 @@ class MusicService : MediaBrowserServiceCompat(),
 
     @Synchronized
     private fun openCurrent(completion: (success: Boolean) -> Unit) {
+        // Sincroniza el origen de reproducción ANTES de abrir la pista: el flag in_vault de
+        // play_events lo aporta VaultPlaybackOrigin (procedencia del ítem de cola, tipado),
+        // nunca se deduce del path. Toda pista nueva pasa por openCurrent, así que una cola
+        // mixta baúl+biblioteca alterna el origen correctamente pista a pista.
+        playEventRecorder.currentOrigin =
+            if (currentSong is VaultSong) vaultPlaybackOrigin else DefaultPlaybackOrigin
         val force = if (!trackEndedByCrossfade) {
             true
         } else {

@@ -17,10 +17,16 @@ package code.name.monkey.retromusic.service
 /**
  * Origen de reproducción cuando suena una pista del baúl privado.
  *
- * Se inyecta en [MusicService] en lugar de [DefaultPlaybackOrigin] mientras el usuario
- * esté escuchando el baúl. [isCurrentInVault] = true y source = "vault".
+ * Cableado (F3): [MusicService.openCurrent] es el único punto por donde pasa toda pista nueva
+ * y asigna `PlayEventRecorder.currentOrigin` pista a pista:
+ * - [code.name.monkey.retromusic.service.vault.VaultSong] en la cola → esta instancia
+ *   (`isCurrentInVault = true`, source = "vault").
+ * - cualquier otra canción → [DefaultPlaybackOrigin] (source = "queue", in_vault = false).
  *
- * PlaybackOrigin es una interfaz con valores por defecto; esta clase la sobrescribe completa.
+ * Así una cola mixta baúl + biblioteca marca `in_vault` correctamente en cada evento, y el
+ * flag siempre se propaga desde este origen (procedencia del ítem de cola), nunca desde el
+ * path del archivo. PlaybackOrigin es una interfaz con valores por defecto; esta clase la
+ * sobrescribe completa.
  */
 class VaultPlaybackOrigin : PlaybackOrigin {
 

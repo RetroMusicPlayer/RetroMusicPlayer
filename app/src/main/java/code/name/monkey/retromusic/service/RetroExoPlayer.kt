@@ -15,9 +15,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.showToast
-import code.name.monkey.retromusic.extensions.uri
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.playback.Playback.PlaybackCallbacks
+import code.name.monkey.retromusic.service.vault.playbackUri
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackPitch
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackSpeed
 import code.name.monkey.retromusic.util.logE
@@ -55,7 +55,10 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
         completion: (success: Boolean) -> Unit,
     ) {
         isInitialized = false
-        val mediaItem = MediaItem.fromUri(song.uri)
+        // playbackUri() resuelve songs del baúl (VaultSong) a file:// sobre filesDir/vault/;
+        // el resto queda igual (content:// de MediaStore). El loader por defecto de Media3
+        // sirve ambos esquemas (FileDataSource para file://).
+        val mediaItem = MediaItem.fromUri(song.playbackUri())
         try {
             Handler(Looper.getMainLooper()).post {
                 player.setMediaItem(mediaItem)
