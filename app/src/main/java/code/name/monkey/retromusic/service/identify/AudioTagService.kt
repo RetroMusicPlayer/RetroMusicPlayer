@@ -34,9 +34,9 @@ import java.util.Locale
 /**
  * C2 — Clasificación de audio 100% local con YAMNet a través de MediaPipe Tasks Audio.
  *
- * No hay red: el modelo se lee del archivo descargado en `filesDir` (o, como fallback, de un
- * asset). El clasificador se construye **bajo demanda** en [classify] y se reutiliza hasta
- * [release]; [init] sólo guarda el [Context] de aplicación.
+ * No hay red: el modelo se lee del archivo descargado en `filesDir` por
+ * [AudioModelDownloader]. El clasificador se construye **bajo demanda** en [classify] y se
+ * reutiliza hasta [release]; [init] sólo guarda el [Context] de aplicación.
  *
  * Riesgo conocido: si el binario de MediaPipe no carga (`UnsatisfiedLinkError`) o el modelo
  * todavía no se descargó, se devuelve un [AudioTagResult] con `available = false` y un mensaje,
@@ -73,11 +73,12 @@ object AudioTagService {
     private const val TIMEOUT_US = 10_000L
 
     /**
-     * Nombre canónico del modelo esperado en `context.filesDir`. Se descarga en runtime (como
-     * el LLM), NO se empaqueta en el APK. Se acepta también `yamnet.tflite` por compatibilidad
-     * con el modelo oficial de MediaPipe.
+     * Nombres canónicos del modelo esperados en `context.filesDir`. Se descargan en runtime
+     * (nunca se empaquetan en el APK); el que descarga [AudioModelDownloader] es
+     * `yamnet.tflite`, el formato oficial de YAMNet. La lista es `internal` para que el
+     * downloader y el servicio compartan una sola fuente de verdad.
      */
-    private val MODEL_FILE_NAMES = listOf("yamnet.task", "yamnet.tflite")
+    internal val MODEL_FILE_NAMES = listOf("yamnet.task", "yamnet.tflite")
 
     @Volatile
     private var appContext: Context? = null
@@ -230,9 +231,10 @@ object AudioTagService {
         }
 
         if (!modelReady) {
-            // Fallback: modelo empaquetado como asset. Hoy NO se incluye en el APK; si no
-            // existe, createFromOptions lanza y classify() degrada con error descriptivo.
-            baseBuilder.setModelAssetPath(MODEL_FILE_NAMES.first())
+            // No hay asset empaquetado (el modelo son ~4 MB y se descarga a runtime con
+            // AudioModelDownloader). Mensaje estable para que la UI distinga "falta
+            // descargar el modelo" de "MediaPipe no carga"; classify() lo degrada a error.
+            throw IOException("El modelo de IA de audio no se ha descargado todavía")
         }
 
         val options = AudioClassifier.AudioClassifierOptions.builder()

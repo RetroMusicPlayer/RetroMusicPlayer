@@ -621,4 +621,25 @@
     <string name="stats_export_json">Exportar JSON (resumen y reproducciones)</string>
     <string name="stats_export_subject">Estadísticas de RetroMusicPlayer (%1$d reproducciones)</string>
     <string name="stats_export_empty">Todavía no hay reproducciones guardadas en este período.</string>
+
+    <!-- D2 — selector de período del Wrapped -->
+    <string name="stats_period_label">Período</string>
+    <string name="stats_period_day">Hoy</string>
+    <string name="stats_period_week">Semana</string>
+    <string name="stats_period_month">Mes</string>
+    <string name="stats_period_year">Año</string>
+
+    <!-- C2 — Clasificación de audio con IA (modelo YAMNet, ~4 MB, se descarga una vez) -->
+    <string name="audio_ai_title">Clasificación de audio con IA</string>
+    <string name="audio_ai_note">Identifica género, ambiente e instrumentos de cada canción de forma 100 % local. Descarga el modelo oficial de Google (~4 MB, una sola vez). No requiere cuenta ni nube.</string>
+    <string name="audio_ai_download">Descargar modelo</string>
+    <string name="audio_ai_downloaded">Modelo instalado. Ya podés usar la clasificación con IA.</string>
+    <string name="audio_ai_download_error">No se pudo descargar el modelo: %1$s</string>
+    <string name="audio_ai_remove">Quitar modelo</string>
+    <string name="audio_ai_removed">Modelo quitado. La clasificación con IA dejará de usarse.</string>
+    <string name="audio_ai_not_installed">Todavía no está instalado el modelo de IA de audio.</string>
+    <string name="audio_ai_installed">Modelo instalado (%1$d MB).</string>
+    <string name="audio_ai_status">Estado del modelo</string>
+    <string name="audio_ai_delete_confirm">¿Quitar el modelo de IA de audio?</string>
+    <string name="audio_ai_low_api">La clasificación con IA necesita Android 9 o superior.</string>
 </resources>

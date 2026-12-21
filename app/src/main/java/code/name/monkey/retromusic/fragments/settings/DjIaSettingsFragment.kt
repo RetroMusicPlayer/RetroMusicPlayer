@@ -15,12 +15,14 @@
 package code.name.monkey.retromusic.fragments.settings
 
 import android.app.Dialog
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.colorButtons
@@ -28,6 +30,7 @@ import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackConfig
 import code.name.monkey.retromusic.service.djia.LlmPackManager
+import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,6 +53,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
 
     private val packManager by inject<LlmPackManager>()
     private val djAdapter by inject<LlmDjAdapter>()
+    private val audioModelDownloader by inject<AudioModelDownloader>()
 
     /** Diálogo de progreso; se cierra si el usuario abandona la pantalla. */
     private var progressDialog: Dialog? = null
@@ -87,6 +91,92 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             confirmDelete()
             true
         }
+
+        setupAudioAi()
+    }
+
+    /**
+     * C2 — descarga del modelo de clasificación de audio.
+     *
+     * MediaPipe Tasks Audio exige API 28, así que en Android 7/8 ocultamos la sección
+     * completa: bajar 4 MB de un modelo que nunca se va a poder usar es regalar espacio.
+     */
+    private fun setupAudioAi() {
+        val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        findPreference<PreferenceCategory>(KEY_CATEGORY_AUDIO_AI)?.isVisible = supported
+        for (key in listOf(KEY_AUDIO_STATUS, KEY_AUDIO_DOWNLOAD, KEY_AUDIO_REMOVE)) {
+            findPreference<Preference>(key)?.isVisible = supported
+        }
+        if (!supported) return
+
+        updateAudioAiStatus()
+        findPreference<Preference>(KEY_AUDIO_DOWNLOAD)?.setOnPreferenceClickListener {
+            if (!audioModelDownloader.isDownloading) startAudioAiDownload()
+            true
+        }
+        findPreference<Preference>(KEY_AUDIO_REMOVE)?.setOnPreferenceClickListener {
+            confirmAudioAiDelete()
+            true
+        }
+    }
+
+    private fun updateAudioAiStatus() {
+        val status = findPreference<Preference>(KEY_AUDIO_STATUS) ?: return
+        val installed = audioModelDownloader.installed()
+        status.summary = if (installed != null) {
+            getString(R.string.audio_ai_installed, installed.length() / MB)
+        } else {
+            getString(R.string.audio_ai_not_installed)
+        }
+    }
+
+    private fun startAudioAiDownload() {
+        val ctx = context ?: return
+        val progressBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = false
+            max = 100
+            setPadding(48, 48, 48, 24)
+        }
+        val dialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.audio_ai_title)
+            .setMessage(R.string.audio_ai_note)
+            .setView(progressBar)
+            .setCancelable(false)
+            .show()
+            .colorButtons()
+        workScope.launch {
+            // El progreso llega desde Dispatchers.IO: la UI va al hilo principal.
+            val result = audioModelDownloader.download { fraction ->
+                val percent = (fraction * 100).toInt().coerceIn(0, 100)
+                mainHandler.post { progressBar.progress = percent }
+            }
+            dialog.dismiss()
+            if (result.isSuccess) {
+                showToast(R.string.audio_ai_downloaded, Toast.LENGTH_LONG)
+            } else {
+                showToast(
+                    getString(R.string.audio_ai_download_error, result.exceptionOrNull()?.message ?: "?"),
+                    Toast.LENGTH_LONG
+                )
+            }
+            updateAudioAiStatus()
+        }
+    }
+
+    private fun confirmAudioAiDelete() {
+        val ctx = context ?: return
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.audio_ai_remove)
+            .setMessage(R.string.audio_ai_delete_confirm)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                if (audioModelDownloader.delete()) {
+                    showToast(R.string.audio_ai_removed, Toast.LENGTH_LONG)
+                }
+                updateAudioAiStatus()
+            }
+            .show()
+            .colorButtons()
     }
 
     /** Muestra qué pack hay instalado y cuánto ocupa, sin cargar el modelo. */
@@ -191,6 +281,13 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         const val KEY_DOWNLOAD = "dj_ia_pack_download"
         const val KEY_DELETE = "dj_ia_pack_delete"
         const val KEY_NOTE = "dj_ia_note"
+
+        // C2 — modelo de clasificación de audio.
+        const val KEY_CATEGORY_AUDIO_AI = "audio_ai_category"
+        const val KEY_AUDIO_STATUS = "audio_ai_status"
+        const val KEY_AUDIO_DOWNLOAD = "audio_ai_download"
+        const val KEY_AUDIO_REMOVE = "audio_ai_remove"
+
         const val MB = 1024L * 1024L
     }
 }

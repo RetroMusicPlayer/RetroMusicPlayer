@@ -36,6 +36,7 @@ import code.name.monkey.retromusic.network.provideOkHttp
 import code.name.monkey.retromusic.repository.*
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackManager
+import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -74,6 +75,11 @@ val networkModule = module {
     // así que dos instancias permitirían dos descargas concurrentes del mismo pack.
     single {
         LlmPackManager(androidContext())
+    }
+
+    // C2 — descarga del modelo YAMNet (~4 MB) para la clasificación de audio con IA.
+    single {
+        AudioModelDownloader(androidContext())
     }
 }
 
