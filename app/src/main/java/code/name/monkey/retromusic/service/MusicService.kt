@@ -105,6 +105,8 @@ import code.name.monkey.retromusic.util.PreferenceUtil.playbackPitch
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackSpeed
 import code.name.monkey.retromusic.util.PreferenceUtil.registerOnSharedPreferenceChangedListener
 import code.name.monkey.retromusic.util.PreferenceUtil.unregisterOnSharedPreferenceChangedListener
+import code.name.monkey.retromusic.service.PlaybackOrigin
+import code.name.monkey.retromusic.service.VaultPlaybackOrigin
 import code.name.monkey.retromusic.volume.AudioVolumeObserver
 import code.name.monkey.retromusic.volume.OnAudioVolumeChangedListener
 import com.bumptech.glide.Glide
@@ -146,6 +148,8 @@ class MusicService : MediaBrowserServiceCompat(),
 
     private var mPackageValidator: PackageValidator? = null
     private val mMusicProvider = get<AutoMusicProvider>(AutoMusicProvider::class.java)
+    private val playEventRecorder = get<PlayEventRecorder>(PlayEventRecorder::class.java)
+    private val vaultPlaybackOrigin = get<VaultPlaybackOrigin>(VaultPlaybackOrigin::class.java)
     private lateinit var storage: PersistentStorage
     private var trackEndedByCrossfade = false
     private val serviceScope = CoroutineScope(Job() + Main)
@@ -728,6 +732,10 @@ class MusicService : MediaBrowserServiceCompat(),
 
     override fun onTrackEnded() {
         acquireWakeLock()
+        // Registra la pista que termina como completada antes de pasar a la siguiente.
+        serviceScope.launch(IO) {
+            playEventRecorder.trackCompleted(songProgressMillis.toLong())
+        }
         // if there is a timer finished, don't continue
         if (pendingQuit
             || (repeatMode == REPEAT_MODE_NONE && isLastTrack)
@@ -1142,6 +1150,9 @@ class MusicService : MediaBrowserServiceCompat(),
                 val isPlaying = isPlaying
                 if (!isPlaying && songProgressMillis > 0) {
                     savePositionInTrack()
+                    serviceScope.launch(IO) {
+                        playEventRecorder.trackPaused(songProgressMillis.toLong())
+                    }
                 }
                 songPlayCountHelper.notifyPlayStateChanged(isPlaying)
                 playingNotification?.setPlaying(isPlaying)
@@ -1177,6 +1188,7 @@ class MusicService : MediaBrowserServiceCompat(),
                     }
                     songPlayCountHelper.notifySongChanged(currentSong)
                     storage.saveSong(currentSong)
+                    playEventRecorder.trackStarted(currentSong)
                 }
             }
 

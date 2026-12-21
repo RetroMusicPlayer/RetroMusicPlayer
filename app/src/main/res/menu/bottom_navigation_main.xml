@@ -28,4 +28,10 @@
         android:icon="@drawable/ic_queue_music"
         android:title="@string/playlists" />
 
+    <item
+        android:id="@+id/action_stats"
+        android:enabled="true"
+        android:icon="@drawable/ic_dashboard"
+        android:title="@string/stats_title" />
+
 </menu>

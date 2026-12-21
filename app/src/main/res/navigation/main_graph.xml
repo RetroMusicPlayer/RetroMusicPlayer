@@ -126,4 +126,10 @@
     <fragment
         android:id="@+id/lyrics_fragment"
         android:name="code.name.monkey.retromusic.fragments.lyrics.LyricsFragment" />
+    <fragment
+        android:id="@+id/stats_fragment"
+        android:name="code.name.monkey.retromusic.fragments.stats.StatsFragment"
+        android:label="StatsFragment"
+        tools:layout="@layout/fragment_stats" />
+
 </navigation>

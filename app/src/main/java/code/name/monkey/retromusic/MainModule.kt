@@ -4,7 +4,18 @@ import androidx.room.Room
 import code.name.monkey.retromusic.auto.AutoMusicProvider
 import code.name.monkey.retromusic.cast.RetroWebServer
 import code.name.monkey.retromusic.db.MIGRATION_23_24
+import code.name.monkey.retromusic.db.MIGRATION_24_25
+import code.name.monkey.retromusic.db.MIGRATION_25_26
+import code.name.monkey.retromusic.db.PlayEventDao
+import code.name.monkey.retromusic.db.VaultItemDao
+import code.name.monkey.retromusic.repository.StatsRepository
+import code.name.monkey.retromusic.fragments.stats.StatsViewModel
+import code.name.monkey.retromusic.fragments.stats.VaultRepository
 import code.name.monkey.retromusic.db.RetroDatabase
+import code.name.monkey.retromusic.service.PlayEventRecorder
+import code.name.monkey.retromusic.service.DefaultPlaybackOrigin
+import code.name.monkey.retromusic.service.PlaybackOrigin
+import code.name.monkey.retromusic.service.VaultPlaybackOrigin
 import code.name.monkey.retromusic.fragments.LibraryViewModel
 import code.name.monkey.retromusic.fragments.albums.AlbumDetailsViewModel
 import code.name.monkey.retromusic.fragments.artists.ArtistDetailsViewModel
@@ -41,7 +52,7 @@ private val roomModule = module {
 
     single {
         Room.databaseBuilder(androidContext(), RetroDatabase::class.java, "playlist.db")
-            .addMigrations(MIGRATION_23_24)
+            .addMigrations(MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26)
             .build()
     }
 
@@ -56,6 +67,26 @@ private val roomModule = module {
     factory {
         get<RetroDatabase>().historyDao()
     }
+
+    factory {
+        get<RetroDatabase>().playEventDao()
+    }
+
+    factory {
+        get<RetroDatabase>().vaultItemDao()
+    } bind VaultItemDao::class
+
+    single {
+        PlayEventRecorder(get<RetroDatabase>().playEventDao(), DefaultPlaybackOrigin)
+    } bind PlayEventRecorder::class
+
+    single {
+        DefaultPlaybackOrigin
+    } bind PlaybackOrigin::class
+
+    factory {
+        VaultPlaybackOrigin()
+    } bind VaultPlaybackOrigin::class
 
     single {
         RealRoomRepository(get(), get(), get())
@@ -144,12 +175,24 @@ private val dataModule = module {
     single {
         RealLocalDataRepository(get())
     } bind LocalDataRepository::class
+
+    single {
+        StatsRepository(get<PlayEventDao>())
+    }
 }
 
 private val viewModules = module {
 
     viewModel {
         LibraryViewModel(get())
+    }
+
+    viewModel {
+        StatsViewModel(get())
+    }
+
+    single {
+        VaultRepository(get(), get<VaultItemDao>())
     }
 
     viewModel { (albumId: Long) ->

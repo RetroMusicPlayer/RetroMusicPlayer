@@ -528,4 +528,29 @@
     <string name="try_retro_music_premium" translatable="false" />
     <string name="listing_files" translatable="false" />
 
+    <!-- Estadísticas tipo Wrapped (MVP) -->
+    <string name="stats_period">Período</string>
+    <string name="stats_minutes">%1$d min</string>
+    <string name="stats_songs_count">%1$d canciones</string>
+    <string name="stats_artists_count">%1$d artistas</string>
+    <string name="stats_days_count">%1$d días</string>
+    <string name="stats_top_songs">Top canciones</string>
+    <string name="stats_top_artists">Top artistas</string>
+    <string name="stats_skip_rate">Salteadas: %1$d%%</string>
+    <string name="stats_private_mode">Modo privado activado</string>
+    <string name="stats_title">Estadísticas</string>
+    <string name="stats_minutes_label">Minutos escuchados</string>
+    <string name="stats_songs_label">Canciones</string>
+    <string name="stats_artists_label">Artistas</string>
+    <string name="stats_days_label">Días activos</string>
+    <string name="stats_skip_rate_label">Tasa de salto</string>
+    <string name="stats_share">Compartir tarjeta</string>
+    <string name="stats_share_subject">Mis estadísticas de música</string>
+
+    <!-- Baúl privado (VaultPicker) -->
+    <string name="vault_title">Baúl privado</string>
+    <string name="vault_subtitle">Selecciona carpetas o archivos de audio para el baúl privado</string>
+    <string name="vault_pick_folder">Elegir carpeta</string>
+    <string name="vault_pick_files">Elegir archivos</string>
+    <string name="vault_confirm_note">El baúl es privado: solo vos podés ver sus canciones</string>
 </resources>
