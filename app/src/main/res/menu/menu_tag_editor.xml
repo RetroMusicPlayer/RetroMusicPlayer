@@ -32,4 +32,10 @@
         android:icon="@drawable/ic_dashboard"
         android:title="@string/action_dj_analyze"
         app:showAsAction="never" />
+    <!-- C2: clasificación del audio con YAMNet (modelo descargable en Ajustes > DJ IA). -->
+    <item
+        android:id="@+id/action_audio_analyze"
+        android:icon="@drawable/ic_equalizer"
+        android:title="@string/action_audio_analyze"
+        app:showAsAction="never" />
 </menu>

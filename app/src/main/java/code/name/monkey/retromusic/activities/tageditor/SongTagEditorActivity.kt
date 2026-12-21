@@ -29,6 +29,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.TextView
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.core.widget.doAfterTextChanged
@@ -39,6 +40,8 @@ import code.name.monkey.retromusic.repository.MetadataRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmInsight
+import code.name.monkey.retromusic.service.identify.AudioModelDownloader
+import code.name.monkey.retromusic.service.identify.AudioTagService
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.appthemehelper.util.MaterialValueHelper
 import code.name.monkey.retromusic.R
@@ -75,6 +78,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
     private val identifyKeys by inject<IdentifyKeyProvider>()
     private val metadataRepository by inject<MetadataRepository>()
     private val djAdapter by inject<LlmDjAdapter>()
+    private val audioModelDownloader by inject<AudioModelDownloader>()
 
     private var albumArtBitmap: Bitmap? = null
     private var deleteAlbumArt: Boolean = false
@@ -243,6 +247,10 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             }
             R.id.action_dj_analyze -> {
                 startDjAnalyze()
+                true
+            }
+            R.id.action_audio_analyze -> {
+                startAudioAnalysis()
                 true
             }
             else -> super.onOptionsItemSelected(item)
@@ -521,6 +529,96 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             }
             .show()
             .colorButtons()
+    }
+
+    // ---------- C2: clasificación del audio con YAMNet ----------
+
+    /**
+     * Analiza el archivo con el clasificador local (YAMNet vía MediaPipe) y muestra
+     * género/ambiente/instrumentos/escena detectados.
+     *
+     * El modelo (~4 MB) se descarga una vez en Ajustes → DJ IA; sin él no hay análisis,
+     * así que se avisa en vez de fallar en silencio. Al terminar se libera el motor
+     * nativo: en este dispositivo conviene no dejar ~15 MB residentes sin uso.
+     */
+    private fun startAudioAnalysis() {
+        if (!audioModelDownloader.isAvailable()) {
+            showToast(R.string.audio_ai_no_model, Toast.LENGTH_LONG)
+            return
+        }
+        val path = currentSongPath()
+        if (path == null) {
+            showToast(R.string.identify_no_match, Toast.LENGTH_SHORT)
+            return
+        }
+        // El aviso va en un TextView propio para poder mostrar el progreso real
+        // ("Decodificando audio…", "Clasificando audio…") en vez de un estático.
+        val statusView = TextView(this).apply {
+            text = getString(R.string.audio_ai_analyzing)
+            setPadding(48, 24, 48, 24)
+        }
+        val progress = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.action_audio_analyze)
+            .setView(statusView)
+            .setCancelable(false)
+            .show()
+            .colorButtons()
+        lifecycleScope.launch {
+            // init() es idempotente y solo guarda el contexto: la carga real es lazy.
+            AudioTagService.init(applicationContext)
+            val result = AudioTagService.classify(File(path)) { message ->
+                // El callback llega desde Dispatchers.Default: la UI va al hilo principal.
+                runOnUiThread { statusView.text = message }
+            }
+            // Liberamos el motor nativa apenas termino: el análisis es puntual.
+            AudioTagService.release()
+            progress.dismiss()
+            if (!result.available) {
+                showToast(
+                    getString(R.string.audio_ai_download_error, result.error ?: "?"),
+                    Toast.LENGTH_LONG
+                )
+                return@launch
+            }
+            if (result.labels.isEmpty()) {
+                showToast(R.string.audio_ai_no_labels, Toast.LENGTH_LONG)
+                return@launch
+            }
+            showAudioAnalysis(result.labels)
+        }
+    }
+
+    private fun showAudioAnalysis(labels: List<AudioTagService.AudioLabel>) {
+        val genre = labels.firstOrNull { it.category == "genre" }?.name
+        val message = buildString {
+            appendLine(section(R.string.audio_ai_cat_genre, labels, "genre"))
+            appendLine(section(R.string.audio_ai_cat_mood, labels, "mood"))
+            appendLine(section(R.string.audio_ai_cat_instrument, labels, "instrument"))
+            append(section(R.string.audio_ai_cat_scene, labels, "scene"))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.audio_ai_result_title)
+            .setMessage(message)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.audio_ai_apply_genre) { _, _ ->
+                if (genre != null) {
+                    binding.genreText.setText(genre)
+                    dataChanged()
+                    showToast(R.string.dj_analyze_genre_applied, Toast.LENGTH_SHORT)
+                }
+            }
+            .show()
+            .colorButtons()
+    }
+
+    /** Une los labels de una categoría en "a, b, c" o devuelve la línea vacía. */
+    private fun section(
+        titleRes: Int,
+        labels: List<AudioTagService.AudioLabel>,
+        category: String
+    ): String {
+        val names = labels.filter { it.category == category }.joinToString(", ") { it.name }
+        return if (names.isBlank()) "" else "${getString(titleRes)}: $names"
     }
 
     companion object {

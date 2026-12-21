@@ -652,4 +652,16 @@
     <string name="vault_delete_confirm">¿Quitar \"%1$s\" del baúl? El archivo se borra del almacenamiento privado de la app; los originales que vos trajiste no se tocan.</string>
     <string name="vault_item_deleted">Quitado del baúl.</string>
     <string name="vault_nothing_to_play">No hay nada para reproducir todavía.</string>
+
+    <!-- C2 — botón que dispara el análisis de audio (YAMNet) -->
+    <string name="action_audio_analyze">Analizar audio con IA</string>
+    <string name="audio_ai_analyzing">Analizando el audio…</string>
+    <string name="audio_ai_result_title">Análisis del audio</string>
+    <string name="audio_ai_no_model">Falta descargar el modelo de IA de audio. Andá a Ajustes → DJ IA y tocá «Descargar modelo».</string>
+    <string name="audio_ai_no_labels">No se detectó nada relevante en esta canción.</string>
+    <string name="audio_ai_cat_genre">Género</string>
+    <string name="audio_ai_cat_mood">Ambiente</string>
+    <string name="audio_ai_cat_instrument">Instrumentos</string>
+    <string name="audio_ai_cat_scene">Escena</string>
+    <string name="audio_ai_apply_genre">Usar el género sugerido</string>
 </resources>
