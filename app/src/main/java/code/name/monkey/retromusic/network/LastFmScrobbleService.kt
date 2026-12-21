@@ -194,7 +194,7 @@ interface LastFmScrobbleService {
                 .baseUrl(LASTFM_BASE_URL)
                 .callFactory(client)
                 .build()
-                .create()
+                .create(LastFmScrobbleService::class.java)
         }
     }
 }

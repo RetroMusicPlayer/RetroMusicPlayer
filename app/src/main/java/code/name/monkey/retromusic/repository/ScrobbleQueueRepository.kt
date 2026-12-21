@@ -220,8 +220,7 @@ class ScrobbleQueueRepository(context: Context) {
     suspend fun setWatermark(value: Long) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val s = loadStateLocked()
-            s.watermarkMs = value
-            saveStateLocked(s)
+            saveStateLocked(s.copy(watermarkMs = value))
         }
     }
 

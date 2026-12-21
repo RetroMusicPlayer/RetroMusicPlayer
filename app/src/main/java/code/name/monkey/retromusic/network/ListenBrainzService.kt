@@ -34,9 +34,10 @@ private const val LISTENBRAINZ_BASE_URL = "https://api.listenbrainz.org/"
  * Formato exigido por la doc oficial: `Aplicacion/version ( contacto )`.
  * El fork es público, así que el contacto es la URL del repositorio (nunca datos privados).
  */
-private const val LISTENBRAINZ_USER_AGENT =
+private val LISTENBRAINZ_USER_AGENT by lazy {
     "RetroMusicPlayer/" + BuildConfig.VERSION_NAME.removeSuffix(" DEBUG") +
         " ( https://github.com/retromusic/retromusicplayer )"
+}
 
 /** Metadata adicional opcional de un listen. Solo se envían los campos que existen. */
 data class ListenBrainzAdditionalInfo(
