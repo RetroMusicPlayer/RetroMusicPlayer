@@ -37,7 +37,7 @@
 | ID | Función | Descripción | Estado | Principal | Alternativas | Notas |
 |---|---|---|---|---|---|---|
 | C1 | Huella acústica | Chromaprint/fpcalc → AcoustID → MBID | ✅ | Chromaprint + AcoustID | ACRCloud, AudD | 1270 huellas listas en Music2 |
-| C2 | Reconocimiento con IA | Identificar canción/artista/género/mood con modelos | 🚧 | PANNs/YAMNet local | MERT, CLAP, ACRCloud, AudD | **Cableado 21-dic**: MediaPipe `tasks-audio:1.5.0` + `AudioTagService` + `YamnetLabelMap` + **descargador del modelo** (`AudioModelDownloader`, `yamnet.tflite` 4 126 810 B, SHA-256 `4d8b4a53…84faf` recalculado y verificado, magia `TFL3`) con botón en Ajustes → DJ IA. Falta: botón que dispare `classify()` desde la UI de canciones |
+| C2 | Reconocimiento con IA | Identificar canción/artista/género/mood con modelos | 🚧 | PANNs/YAMNet local | MERT, CLAP, ACRCloud, AudD | **Cableado 21-dic**: MediaPipe `tasks-audio:1.5.0` + `AudioTagService` + `YamnetLabelMap` + **descargador del modelo** (`AudioModelDownloader`, `yamnet.tflite` 4 126 810 B, SHA-256 `4d8b4a53…84faf` recalculado y verificado, magia `TFL3`) con botón en Ajustes → DJ IA. **Botón de análisis cableado 21-dic**: «Analizar audio con IA» en el editor de canciones, con progreso real y «Usar el género sugerido» |
 | C3 | Reconocimiento del entorno | Micrófono/AudioPlaybackCapture | 💡 | AudioRecord | MediaProjection | Requiere permiso RECORD_AUDIO |
 | C4 | Deduplicación por huella | Detectar duplicados no exactos | 📐 | Comparación Hamming | Recording ID AcoustID | Offline; cuarentena |
 | C5 | Identificación de archivos sin metadata | Flujo para “no match” | 🚧 | AcoustID + MB | IA audio | Casos Music2 sin coincidencia |
@@ -59,9 +59,9 @@
 | ID | Función | Descripción | Estado | Principal | Alternativas | Notas |
 |---|---|---|---|---|---|---|
 | E1 | Compatibilidad Pano Scrobbler | Broadcasts `com.android.music.*` + MediaSession | ✅/📐 | Repo | — | Ya pasivo; verificar en dispositivo |
-| E2 | Scrobbling nativo Last.fm | Auth + `track.scrobble` | 💡 | Last.fm API | — | Scrobbling gratis; lecturas Pro |
-| E3 | Scrobbling ListenBrainz | `submit-listens` | 💡 | ListenBrainz API | Libre.fm | Recomendado para stats |
-| E4 | Cola offline de scrobbles | Room + WorkManager + backoff | 💡 | WorkManager | — | Respetar 50%/4 min |
+| E2 | Scrobbling nativo Last.fm | Auth + `track.scrobble` | ✅ | Last.fm API | — | **Cableado 21-dic**: `LastFmScrobbleService` (firma `api_sig` MD5 verificada contra el endpoint real: con secret falso devuelve error 13, no el gate 400) + login `auth.getMobileSession` + UI en Ajustes → Scrobbling. Scrobblear es gratis; las lecturas siguen siendo Pro (no se usan) |
+| E3 | Scrobbling ListenBrainz | `submit-listens` | ✅ | ListenBrainz API | Libre.fm | **Cableado 21-dic**: `ListenBrainzService` (`POST 1/submit-listens`, `single`/`import`, epoch en segundos, User-Agent obligatorio). Endpoint verificado con curl (401 sin token) |
+| E4 | Cola offline de scrobbles | Room + WorkManager + backoff | ✅ | WorkManager | — | **Decisión**: JSON atómico en `filesDir` (tmp+rename), **sin tabla Room ni migración** y sin WorkManager (no está en el gradle): tope 500 items, expiración 14 días, backoff exponencial 60 s→30 min + jitter, respeta `X-RateLimit-Reset-In` (LB) y el error 29 (LF). Push desde `PlayEventRecorder.trackCompleted` + pull de backlog por watermark |
 | E5 | Privacidad del baúl en scrobbling | No scrobblear canciones del baúl | 📐 | Flag `in_vault` | — | `ScrobbleRepository.shouldScrobble()` bloquea `in_vault` salvo opt-in. Aún no cableado al scrobble real (fase 2) |
 
 ## F. Baúl privado

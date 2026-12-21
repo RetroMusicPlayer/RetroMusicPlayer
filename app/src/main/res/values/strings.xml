@@ -664,4 +664,43 @@
     <string name="audio_ai_cat_instrument">Instrumentos</string>
     <string name="audio_ai_cat_scene">Escena</string>
     <string name="audio_ai_apply_genre">Usar el género sugerido</string>
+
+    <!-- E2/E3/E4 — Scrobbling -->
+    <string name="scrobble_settings_title">Scrobbling</string>
+    <string name="scrobble_settings_summary">Enviá lo que escuchás a ListenBrainz o Last.fm. Cola offline incluida.</string>
+    <string name="scrobble_listenbrainz_title">ListenBrainz</string>
+    <string name="scrobble_listenbrainz_enable">Activar ListenBrainz</string>
+    <string name="scrobble_listenbrainz_summary">Gratis y abierto. Pegá tu token de usuario desde listenbrainz.org/settings.</string>
+    <string name="scrobble_lb_token">Token de usuario</string>
+    <string name="scrobble_lb_token_summary">Se envía como cabecera de autorización. Nunca se comparte con nadie.</string>
+    <string name="scrobble_lastfm_title">Last.fm</string>
+    <string name="scrobble_lastfm_enable">Activar Last.fm</string>
+    <string name="scrobble_lastfm_summary">Scrobblear gratis; el scrobbling de Last.fm no requiere cuenta Pro. Creá una app en last.fm/api/account/create.</string>
+    <string name="scrobble_lastfm_api_key">API key</string>
+    <string name="scrobble_lastfm_api_key_summary">La de tu aplicación de Last.fm (32 caracteres).</string>
+    <string name="scrobble_lastfm_api_secret">API secret</string>
+    <string name="scrobble_lastfm_api_secret_summary">Sirve solo para firmar las peticiones en este dispositivo.</string>
+    <string name="scrobble_lastfm_login">Iniciar sesión</string>
+    <string name="scrobble_lastfm_login_summary">Usuario y contraseña para obtener la session key. La contraseña no se guarda.</string>
+    <string name="scrobble_privacy_title">Privacidad y cola</string>
+    <string name="scrobble_vault_opt_in">Scrobblear también el baúl</string>
+    <string name="scrobble_vault_warning">Esto rompe la privacidad del baúl: esas canciones aparecerían en tu perfil público de scrobbling.</string>
+    <string name="scrobble_pending_title">Scrobbles en cola</string>
+    <string name="scrobble_pending_count">%1$d esperándose por enviar</string>
+    <string name="scrobble_pending_discard">Descartar los pendientes</string>
+    <string name="scrobble_clear">Desconfigurar scrobbling</string>
+    <string name="scrobble_lb_login_title">Token de ListenBrainz</string>
+    <string name="scrobble_lb_login_hint">Pegá acá tu token de usuario</string>
+    <string name="scrobble_lfm_login_title">Iniciar sesión en Last.fm</string>
+    <string name="scrobble_lfm_username">Usuario</string>
+    <string name="scrobble_lfm_password">Contraseña</string>
+    <string name="scrobble_saved">Guardado.</string>
+    <string name="scrobble_login_ok">Sesión iniciada como %1$s.</string>
+    <string name="scrobble_login_error">No se pudo iniciar sesión: %1$s</string>
+    <string name="scrobble_missing_config">Primero cargá la API key y el API secret.</string>
+    <string name="scrobble_vault_confirm">¿Activar el scrobbling del baúl? Las canciones que guardaste ahí aparecerían en tu perfil público. Podés desactivarlo cuando quieras.</string>
+    <string name="scrobble_discard_confirm">¿Descartar todos los scrobbles que están esperando envio? Se pierden.</string>
+    <string name="scrobble_clear_confirm">¿Borrar todas las claves y preferencias de scrobbling?</string>
+    <string name="scrobble_cleared">Scrobbling desconfigurado.</string>
+    <string name="scrobble_discarded">Pendientes descartados.</string>
 </resources>

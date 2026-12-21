@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  E2/E3/E4 — Scrobbling: enviar lo que escuchás a ListenBrainz y/o Last.fm.
+
+  Las claves las ingresa el usuario; nunca van hardcodeadas ni se loguean.
+  El baúl queda EXCLUIDO salvo opt-in explícito (Regla 8 del proyecto).
+-->
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/scrobble_listenbrainz_title">
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="scrobble_lb_enabled"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/scrobble_listenbrainz_summary"
+            android:title="@string/scrobble_listenbrainz_enable" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="scrobble_lb_token"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/scrobble_lb_token_summary"
+            android:title="@string/scrobble_lb_token"
+            app:icon="@drawable/ic_save" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/scrobble_lastfm_title">
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="scrobble_lfm_enabled"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/scrobble_lastfm_summary"
+            android:title="@string/scrobble_lastfm_enable" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="scrobble_lfm_api_key"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/scrobble_lfm_api_key_summary"
+            android:title="@string/scrobble_lastfm_api_key" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="scrobble_lfm_api_secret"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/scrobble_lfm_api_secret_summary"
+            android:title="@string/scrobble_lastfm_api_secret" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="scrobble_lfm_login"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/scrobble_lastfm_login_summary"
+            android:title="@string/scrobble_lastfm_login" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/scrobble_privacy_title">
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="scrobble_vault_opt_in"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/scrobble_vault_warning"
+            android:title="@string/scrobble_vault_opt_in" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="scrobble_pending"
+            android:layout="@layout/list_item_view"
+            android:selectable="false"
+            android:title="@string/scrobble_pending_title" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="scrobble_discard"
+            android:layout="@layout/list_item_view"
+            android:title="@string/scrobble_pending_discard" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="scrobble_clear"
+            android:layout="@layout/list_item_view"
+            android:title="@string/scrobble_clear" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
+
+</androidx.preference.PreferenceScreen>

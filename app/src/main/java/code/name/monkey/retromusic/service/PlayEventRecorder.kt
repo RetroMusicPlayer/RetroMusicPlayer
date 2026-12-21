@@ -17,6 +17,7 @@ package code.name.monkey.retromusic.service
 import code.name.monkey.retromusic.db.PlayEventDao
 import code.name.monkey.retromusic.db.PlayEventEntity
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.repository.ScrobbleDispatcher
 
 /**
  * Registra eventos de reproducción en `play_events` para estadísticas offline tipo Wrapped.
@@ -29,7 +30,13 @@ import code.name.monkey.retromusic.model.Song
  */
 class PlayEventRecorder(
     private val dao: PlayEventDao,
-    private val origin: PlaybackOrigin
+    private val origin: PlaybackOrigin,
+    /**
+     * E2/E3/E4 — destino del push de scrobbling. Es opcional a propósito: si el
+     * scrobbler no está disponible (o el usuario nunca cargó sus claves), la
+     * grabación de estadísticas sigue funcionando igual.
+     */
+    private val scrobbleDispatcher: ScrobbleDispatcher? = null
 ) {
     /** Origen de reproducción actual (mutable para cambiar entre cola normal y baúl). */
     var currentOrigin: PlaybackOrigin = origin
@@ -108,6 +115,11 @@ class PlayEventRecorder(
         dao.insert(finished)
         current = null
         openedAt = 0L
+
+        // E2/E3/E4 — push al scrobbler. Solo se avisa cuando la pista se completó de
+        // verdad: pausar o saltear no scrobblea. El propio dispatcher filtra el baúl
+        // (ScrobbleRepository.shouldScrobble) y degrada solo si no hay red ni claves.
+        scrobbleDispatcher?.onTrackFinished(finished)
     }
 
     /** Devuelve true si hay un evento abierto (pista sonando ahora). */

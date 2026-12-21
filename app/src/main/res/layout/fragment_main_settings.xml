@@ -79,6 +79,15 @@
             app:settingListItemTitle="@string/dj_ia_settings_title" />
 
         <code.name.monkey.retromusic.views.SettingListItemView
+            android:id="@+id/scrobbleSettings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:settingListItemIcon="@drawable/ic_website"
+            app:settingListItemIconColor="@color/md_indigo_A400"
+            app:settingListItemText="@string/scrobble_settings_summary"
+            app:settingListItemTitle="@string/scrobble_settings_title" />
+
+        <code.name.monkey.retromusic.views.SettingListItemView
             android:id="@+id/backup_restore_settings"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

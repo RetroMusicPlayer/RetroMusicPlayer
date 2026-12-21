@@ -26,6 +26,8 @@ import code.name.monkey.retromusic.fragments.playlists.PlaylistDetailsViewModel
 import code.name.monkey.retromusic.model.Genre
 import code.name.monkey.retromusic.network.AcoustidService
 import code.name.monkey.retromusic.network.CoverArtService
+import code.name.monkey.retromusic.network.LastFmScrobbleService
+import code.name.monkey.retromusic.network.ListenBrainzService
 import code.name.monkey.retromusic.network.LrclibService
 import code.name.monkey.retromusic.network.MusicBrainzSearchService
 import code.name.monkey.retromusic.network.MusicBrainzService
@@ -38,6 +40,7 @@ import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackManager
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.bind
@@ -65,6 +68,12 @@ val networkModule = module {
     single { CoverArtService() }
     single { MusicBrainzSearchService() }
     single { IdentifyKeyProvider(androidContext()) }
+
+    // E2/E3 — scrobbling. Clientes con timeouts propios y SIN logging de body:
+    // las requests llevan el token de ListenBrainz y la session key de Last.fm.
+    single { ListenBrainzService() }
+    single { LastFmScrobbleService() }
+    single { ScrobbleKeyProvider(androidContext()) }
 
     // DJ IA — Plan A: motor LLM local descargable (Pack DJ-LLM). El adaptador es un
     // singleton porque el modelo nativo no debe cargarse dos veces; la carga es lazy.
@@ -116,7 +125,14 @@ private val roomModule = module {
     } bind DjAudioFeaturesDao::class
 
     single {
-        PlayEventRecorder(get<RetroDatabase>().playEventDao(), DefaultPlaybackOrigin)
+        // El 3er parámetro es el push del scrobbler (E2/E3/E4): al completarse una
+        // pista, se encola el envío. Es opcional, así que la estadística nunca depende
+        // de que el scrobbler esté configurado.
+        PlayEventRecorder(
+            get<RetroDatabase>().playEventDao(),
+            DefaultPlaybackOrigin,
+            get()
+        )
     } bind PlayEventRecorder::class
 
     single {
@@ -225,6 +241,23 @@ private val dataModule = module {
 
     single {
         IdentifyRepository(get(), get(), get())
+    }
+
+    // E2/E3/E4 — scrobbling: filtro de eventos, cola offline persistente y orquestador.
+    // La cola vive en un JSON de filesDir (no en Room) a propósito: es chica y efímera,
+    // así no se toca el esquema de la DB.
+    single {
+        ScrobbleRepository()
+    }
+
+    single {
+        ScrobbleQueueRepository(androidContext())
+    }
+
+    single {
+        // Orden del constructor: (queue, scrobbleRepository, keys, listenBrainz, lastFm,
+        // playEventDao). Koin resuelve cada get() por tipo, no por posición.
+        ScrobbleDispatcher(get(), get(), get(), get(), get(), get<PlayEventDao>())
     }
 }
 
