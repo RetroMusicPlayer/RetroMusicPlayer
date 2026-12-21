@@ -130,6 +130,16 @@
         android:id="@+id/stats_fragment"
         android:name="code.name.monkey.retromusic.fragments.stats.StatsFragment"
         android:label="StatsFragment"
-        tools:layout="@layout/fragment_stats" />
+        tools:layout="@layout/fragment_stats">
+        <action
+            android:id="@+id/action_stats_to_vault"
+            app:destination="@id/vault_picker_fragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/vault_picker_fragment"
+        android:name="code.name.monkey.retromusic.fragments.stats.VaultPickerFragment"
+        android:label="VaultPickerFragment"
+        tools:layout="@layout/fragment_vault_picker" />
 
 </navigation>

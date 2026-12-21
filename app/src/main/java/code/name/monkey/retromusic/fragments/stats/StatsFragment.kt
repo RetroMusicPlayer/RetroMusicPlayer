@@ -22,6 +22,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
@@ -83,8 +84,15 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
                 }
             }
         )
+        // Triple toque (ráfaga <1200 ms) → modo privado de stats (J5).
+        // Long press en la misma zona designada → abrir el baúl privado (F1/F4, oculto de menús).
         binding.viewGestureZone.setOnTouchListener { _, event ->
             gestureDetector.onTouchEvent(event)
+            false // dejamos que la View procese también el long-press
+        }
+        binding.viewGestureZone.setOnLongClickListener {
+            findNavController().navigate(R.id.action_stats_to_vault)
+            true
         }
 
         // FAB: exportar y compartir la tarjeta como imagen.
