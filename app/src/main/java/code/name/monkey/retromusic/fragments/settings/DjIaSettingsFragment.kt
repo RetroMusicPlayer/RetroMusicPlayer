@@ -15,6 +15,8 @@
 package code.name.monkey.retromusic.fragments.settings
 
 import android.app.Dialog
+import android.os.Handler
+import android.os.Looper
 import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.preference.Preference
@@ -25,9 +27,11 @@ import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackConfig
 import code.name.monkey.retromusic.service.djia.LlmPackManager
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 
 /**
@@ -48,6 +52,19 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
 
     /** Diálogo de progreso; se cierra si el usuario abandona la pantalla. */
     private var progressDialog: Dialog? = null
+
+    /**
+     * Alcance propio para la descarga, cancelado en [onDestroyView].
+     *
+     * Se prefiere a `Fragment.lifecycleScope` (que también existe en el proyecto)
+     * porque ese vive atado al ciclo del fragment y no al de la vista: así la
+     * descarga se aborta en el momento en que el usuario abandona la pantalla,
+     * y el diálogo de progreso nunca intenta actualizarse sobre una vista muerta.
+     */
+    private val workScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Posts al hilo principal: el progreso llega desde Dispatchers.IO. */
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun invalidateSettings() {
         addPreferencesFromResource(R.xml.pref_dj_ia)
@@ -106,22 +123,21 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             return
         }
 
-        lifecycleScope.launch {
+        workScope.launch {
             val result = packManager.downloadPack(
                 url = LlmPackConfig.PRIMARY_URL,
                 onProgress = { fraction ->
                     // El callback llega desde Dispatchers.IO: la UI va al hilo principal.
                     val percent = (fraction * 100).toInt().coerceIn(0, 100)
-                    ctx.runOnUiThread { progressBar.progress = percent }
+                    mainHandler.post { progressBar.progress = percent }
                 },
                 expectedSize = LlmPackConfig.PRIMARY_SIZE,
                 expectedSha256 = LlmPackConfig.PRIMARY_SHA256,
                 targetName = LlmPackConfig.PRIMARY_FILE
             )
-            withContext(Dispatchers.Main) {
-                dialog.dismiss()
-                if (progressDialog === dialog) progressDialog = null
-            }
+            // workScope ya vive en el hilo principal: esto corre en Main.
+            dialog.dismiss()
+            if (progressDialog === dialog) progressDialog = null
             if (result.isSuccess) {
                 showToast(R.string.dj_ia_pack_ok, Toast.LENGTH_LONG)
             } else {
@@ -155,6 +171,8 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     /** Al salir de la pantalla liberamos la memoria nativa del modelo si estaba cargada. */
     override fun onDestroyView() {
         super.onDestroyView()
+        // Aborta la descarga en curso: el .part queda y se limpia al reintentar.
+        workScope.cancel()
         if (progressDialog?.isShowing == true) {
             // La descarga queda abortada; el .part se limpia al reintentar.
             progressDialog?.dismiss()
