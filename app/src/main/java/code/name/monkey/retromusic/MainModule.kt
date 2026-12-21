@@ -25,6 +25,9 @@ import code.name.monkey.retromusic.fragments.genres.GenreDetailsViewModel
 import code.name.monkey.retromusic.fragments.playlists.PlaylistDetailsViewModel
 import code.name.monkey.retromusic.model.Genre
 import code.name.monkey.retromusic.network.AcoustidService
+import code.name.monkey.retromusic.network.CoverArtService
+import code.name.monkey.retromusic.network.LrclibService
+import code.name.monkey.retromusic.network.MusicBrainzSearchService
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.network.provideDefaultCache
 import code.name.monkey.retromusic.network.provideLastFmRest
@@ -54,6 +57,10 @@ val networkModule = module {
     // C1 — identificación por huella (clientes propios: timeouts distintos a Last.fm).
     single { AcoustidService() }
     single { MusicBrainzService() }
+    // A4/B3/A5 — metadatos online: clientes propios con timeouts distintos a Last.fm.
+    single { LrclibService() }
+    single { CoverArtService() }
+    single { MusicBrainzSearchService() }
     single { IdentifyKeyProvider(androidContext()) }
 }
 
@@ -143,6 +150,10 @@ private val dataModule = module {
             get(),
         )
     } bind Repository::class
+
+    single {
+        MetadataRepository(get(), get(), get(), get())
+    }
 
     single {
         RealSongRepository(get())
