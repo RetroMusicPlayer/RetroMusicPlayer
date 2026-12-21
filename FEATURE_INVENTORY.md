@@ -1,7 +1,8 @@
 # Inventario de funcionalidades — RetroMusicPlayer + TagFlow
 
-**Fecha:** 20-dic-2026
+**Fecha:** 20-dic-2026 (mapa de implementación: 21-dic-2026)
 **Estado:** vivo. Toda idea nueva se agrega acá antes de implementarse.
+**Ruta viable + cómo exprimir cada función:** ver `docs/IMPLEMENTATION_MAP.md` (investigación 21-dic-2026, roadmap de lo más difícil a lo más fácil).
 **APK de referencia localizado:** `/public/projects/TagFlow/AutomaTag.apk (2)` — ver `docs/APK_NOTES.md` (package `com.fillobotto.mp3tagger`, v2.2.4.16).
 **Leyenda de estado:** 💡 idea · 📐 diseño · 🚧 en curso · ✅ hecho · ⛔ bloqueado · 🅿️ parking (excluido por ahora)
 
