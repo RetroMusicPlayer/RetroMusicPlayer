@@ -16,6 +16,11 @@ android {
         minSdk = 24
         targetSdk = 36
 
+        // C1: fpcalc-android trae .so de Chromaprint+FFmpeg para 4 ABI; limitamos para no inflar el APK.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -166,6 +171,8 @@ dependencies {
 
     implementation(libs.org.eclipse.egit.github.core)
     implementation(libs.jaudiotagger)
+    // C1 — huella acústica: Chromaprint/fpcalc precompilado (arm64/armeabi), sin compilar NDK.
+    implementation("com.github.QuickLyric:fpcalc-android:1.0.0")
     implementation(libs.slidableactivity)
     implementation(libs.material.intro)
     implementation(libs.fastscroll.library)
