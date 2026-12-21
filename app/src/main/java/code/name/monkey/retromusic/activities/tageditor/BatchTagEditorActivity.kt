@@ -198,7 +198,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
         // Guardar snapshot ANTES de escribir (para el undo).
         undoSnapshot.clear()
         for (path in selectedPaths) {
-            undoSnapshot[path] = readTags(path)
+            undoSnapshot[path] = LinkedHashMap(readTags(path))
         }
 
         val fieldKeyValueMap = LinkedHashMap<JaudioFieldKey, String>()
