@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.service
 
+import android.media.MediaMetadataRetriever
 import code.name.monkey.retromusic.db.PlayEventDao
 import code.name.monkey.retromusic.db.PlayEventEntity
 import code.name.monkey.retromusic.model.Song
@@ -76,12 +77,37 @@ class PlayEventRecorder(
             title = song.title,
             artist = song.artistName,
             album = song.albumName,
-            genre = "",
+            // D2/D3: el género alimenta «Top géneros» y el mapeo género→emoción.
+            // Se lee del tag al abrir el evento (ya estamos en IO); si no hay, queda "".
+            genre = resolveGenre(song),
             startedAt = startedAt,
+            durationMs = song.duration,
             source = source,
             inVault = inVault
         )
         openedAt = startedAt
+    }
+
+    /**
+     * Lee el género del archivo vía MediaMetadataRetriever. Devuelve "" si el archivo no
+     * tiene tag de género, no es legible o el formato no lo expone: nunca rompe el registro.
+     */
+    private fun resolveGenre(song: Song): String {
+        val path = song.data
+        if (path.isBlank()) return ""
+        return try {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(path)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)
+                    ?.trim()
+                    .orEmpty()
+            } finally {
+                retriever.release()
+            }
+        } catch (e: Exception) {
+            ""
+        }
     }
 
     /** Cierra el evento actual por pausa. Llama cuando la reproducción se detiene voluntariamente. */
