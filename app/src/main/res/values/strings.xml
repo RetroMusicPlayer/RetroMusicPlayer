@@ -729,6 +729,11 @@
     <string name="batch_tag_hint_genre">Género</string>
     <string name="batch_tag_hint_year">Año</string>
     <string name="batch_tag_nothing_to_undo">No hay nada que deshacer.</string>
+    <string name="batch_tag_clean_titles">Limpiar títulos</string>
+    <string name="batch_tag_clean_preview_title">Limpiar títulos basura</string>
+    <string name="batch_tag_clean_apply">Limpiar</string>
+    <string name="batch_tag_nothing_to_clean">No hay títulos con sufijos para limpiar.</string>
+    <string name="batch_tag_cleaned">Títulos limpiados.</string>
 
     <string name="action_batch_tag_editor">Editar tags de varios</string>
     <string name="action_rename_files">Renombrar archivos</string>

@@ -60,4 +60,15 @@
             android:text="@string/batch_tag_undo" />
     </LinearLayout>
 
+    <!-- A1: limpieza automática de sufijos basura en los títulos seleccionados. -->
+    <Button
+        android:id="@+id/btn_clean_titles"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="12dp"
+        android:text="@string/batch_tag_clean_titles" />
+
 </LinearLayout>

@@ -26,7 +26,9 @@ import android.widget.CheckBox
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.util.TitleCleaner
 import code.name.monkey.retromusic.databinding.ActivityBatchTagEditorBinding
 import code.name.monkey.retromusic.extensions.showToast
 import androidx.lifecycle.lifecycleScope
@@ -110,7 +112,70 @@ class BatchTagEditorActivity : AppCompatActivity() {
             }
             confirmUndo()
         }
+        binding.btnCleanTitles.setOnClickListener { previewCleanTitles() }
         updateUndoButton()
+    }
+
+    /** A1 — Previsualiza y aplica la limpieza de sufijos basura ("Official Video", "320K", "HD"). */
+    private fun previewCleanTitles() {
+        if (selectedPaths.isEmpty()) {
+            showToast(R.string.batch_tag_empty_selection, Toast.LENGTH_SHORT)
+            return
+        }
+
+        val changes = LinkedHashMap<String, Pair<String, String>>()
+        for (path in selectedPaths) {
+            val current = readTags(path)[JaudioFieldKey.TITLE] ?: ""
+            val cleaned = TitleCleaner.clean(current)
+            if (current.isNotBlank() && cleaned != current) {
+                changes[path] = current to cleaned
+            }
+        }
+
+        if (changes.isEmpty()) {
+            showToast(R.string.batch_tag_nothing_to_clean, Toast.LENGTH_SHORT)
+            return
+        }
+
+        val lines = changes.map { (path, pair) ->
+            val (old, new) = pair
+            "• ${File(path).name}\n    $old → $new"
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.batch_tag_clean_preview_title)
+            .setMessage(lines.joinToString("\n"))
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.batch_tag_clean_apply) { _, _ ->
+                applyCleanedTitles(changes)
+            }
+            .show()
+    }
+
+    /** Escribe los títulos limpios por archivo; guarda snapshot para que Deshacer siga funcionando. */
+    private fun applyCleanedTitles(changes: Map<String, Pair<String, String>>) {
+        undoSnapshot.clear()
+        for (path in changes.keys) {
+            undoSnapshot[path] = LinkedHashMap(readTags(path))
+        }
+
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                for ((path, pair) in changes) {
+                    val info = code.name.monkey.retromusic.model.AudioTagInfo(
+                        filePaths = listOf(path),
+                        fieldKeyValueMap = mapOf(JaudioFieldKey.TITLE to pair.second),
+                        artworkInfo = null
+                    )
+                    TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)
+                }
+            }
+            withContext(Dispatchers.Main) {
+                adapter.notifyDataSetChanged()
+                updateUndoButton()
+                showToast(R.string.batch_tag_cleaned, Toast.LENGTH_SHORT)
+            }
+        }
     }
 
     /** Abre el diálogo de edición por lotes. Los campos vacíos no se escriben. */
