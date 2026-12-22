@@ -42,6 +42,7 @@
     <string name="action_set_as_ringtone">Set as ringtone</string>
     <string name="action_set_as_start_directory">Set as start directory</string>
     <string name="action_settings">"Settings"</string>
+    <string name="action_duplicates">Duplicados por huella</string>
     <string name="action_share">Share</string>
     <string name="action_shuffle_all">Shuffle all</string>
     <string name="action_shuffle_playlist">Shuffle playlist</string>
@@ -528,4 +529,255 @@
     <string name="try_retro_music_premium" translatable="false" />
     <string name="listing_files" translatable="false" />
 
+    <!-- Estadísticas tipo Wrapped (MVP) -->
+    <string name="stats_period">Período</string>
+    <string name="stats_minutes">%1$d min</string>
+    <string name="stats_songs_count">%1$d canciones</string>
+    <string name="stats_artists_count">%1$d artistas</string>
+    <string name="stats_days_count">%1$d días</string>
+    <string name="stats_top_songs">Top canciones</string>
+    <string name="stats_top_artists">Top artistas</string>
+    <string name="stats_skip_rate">Salteadas: %1$d%%</string>
+    <string name="stats_private_mode">Modo privado activado</string>
+    <string name="stats_title">Estadísticas</string>
+    <string name="stats_minutes_label">Minutos escuchados</string>
+    <string name="stats_songs_label">Canciones</string>
+    <string name="stats_artists_label">Artistas</string>
+    <string name="stats_days_label">Días activos</string>
+    <string name="stats_skip_rate_label">Tasa de salto</string>
+    <string name="stats_share">Compartir tarjeta</string>
+    <string name="stats_share_subject">Mis estadísticas de música</string>
+
+    <!-- Baúl privado (VaultPicker) -->
+    <string name="vault_title">Baúl privado</string>
+    <string name="vault_subtitle">Selecciona carpetas o archivos de audio para el baúl privado</string>
+    <string name="vault_pick_folder">Elegir carpeta</string>
+    <string name="vault_pick_files">Elegir archivos</string>
+    <string name="vault_confirm_note">El baúl es privado: solo vos podés ver sus canciones</string>
+    <string name="vault_added_files">%1$d archivos agregados al baúl</string>
+
+    <!-- C1 — identificación por huella acústica (AcoustID) -->
+    <string name="action_identify">Identificar canción</string>
+    <string name="identify_title">Identificar por huella</string>
+    <string name="identify_working">Calculando huella y buscando coincidencias…</string>
+    <string name="identify_configure_title">Claves de AcoustID</string>
+    <string name="identify_configure_note">Se guardan solo en este dispositivo. Nunca se envían a nuestro servidor ni se incluyen en el código.</string>
+    <string name="identify_app_key">Clave de aplicación</string>
+    <string name="identify_user_key">Clave de usuario</string>
+    <string name="identify_not_configured">Configurá tus claves de AcoustID desde el menú ⋮ para identificar canciones.</string>
+    <string name="identify_keys_saved">Claves guardadas en este dispositivo. Probá identificar de nuevo desde ⋮.</string>
+    <string name="identify_no_match">No se encontró coincidencia.</string>
+    <string name="identify_result"> coincidence: %1$s — %2$s (%3$d%%) </string>
+    <string name="identify_apply">Aplicar a los campos</string>
+    <string name="identify_applied">Datos aplicados. Revisalos y guardá.</string>
+    <string name="identify_error">No se pudo identificar: %1$s</string>
+
+    <!-- DJ IA — eje del copiloto: pack LLM descargable, determinista como fallback -->
+    <string name="dj_ia_settings_title">DJ IA</string>
+    <string name="dj_ia_settings_summary">Copiloto local: pack de lenguaje descargable, mezclas con intención y modo silencioso automático</string>
+    <string name="dj_ia_pack_title">Gestor de Pack DJ-LLM</string>
+    <string name="dj_ia_pack_summary">Descargá el cerebro del DJ para analizar letras y nombrar sesiones. Sin descarga, el DJ funciona en modo determinista.</string>
+    <string name="dj_ia_pack_download">Descargar / Actualizar Pack DJ-LLM</string>
+    <string name="dj_ia_pack_delete">Eliminar pack (liberar espacio)</string>
+    <string name="dj_ia_pack_status">Estado del pack</string>
+    <string name="dj_ia_pack_not_installed">Sin instalar — modo determinista activo</string>
+    <string name="dj_ia_pack_installed">Instalado: %1$s (%2$d MB)</string>
+    <string name="dj_ia_pack_downloading">Descargando pack… %1$d%%</string>
+    <string name="dj_ia_pack_downloading_wait">Descargando y verificando el pack. Esto puede tardar unos minutos y usa el almacenamiento interno.</string>
+    <string name="dj_ia_pack_ok">Pack listo y verificado.</string>
+    <string name="dj_ia_pack_error">No se pudo instalar el pack: %1$s</string>
+    <string name="dj_ia_pack_delete_confirm">¿Eliminar el pack y liberar el espacio?</string>
+    <string name="dj_ia_pack_deleted">Pack eliminado. Modo determinista activo.</string>
+    <string name="dj_ia_low_ram">Memoria disponible insuficiente: se usa el modo determinista.</string>
+    <string name="dj_ia_engine_note">El DJ analiza tus letras y tus hábitos solo en este dispositivo. Nada se sube a la nube.</string>
+
+    <!-- A4/B3/A5 — búsqueda online de metadatos, letras y portadas -->
+    <string name="action_metadata">Buscar metadatos</string>
+    <string name="metadata_title">Metadatos online</string>
+    <string name="metadata_working">Buscando en MusicBrainz, LRCLIB y las galerías de portadas…</string>
+    <string name="metadata_no_match">No se encontró nada para esta canción.</string>
+    <string name="metadata_no_title">Escribí primero el título de la canción.</string>
+    <string name="metadata_result">Encontrado en %1$s: %2$s — %3$s</string>
+    <string name="metadata_apply">Aplicar metadatos</string>
+    <string name="metadata_applied">Metadatos y letra aplicados. Revisalos y guardá.</string>
+    <string name="metadata_applied_no_lyrics">Metadatos aplicados. No se encontró letra.</string>
+    <string name="metadata_error">No se pudo buscar: %1$s</string>
+    <string name="metadata_lyrics_found">Letra %1$s encontrada.</string>
+    <string name="metadata_lyrics_synced">sincronizada</string>
+    <string name="metadata_lyrics_plain">común</string>
+    <string name="metadata_cover_found">Portada encontrada (se aplicará al guardar).</string>
+
+    <!-- DJ IA — análisis con el modelo local -->
+    <string name="action_dj_analyze">Analizar con DJ IA</string>
+    <string name="dj_analyze_working">Analizando con el DJ…</string>
+    <string name="dj_analyze_result">Vibra: %1$s\nTema: %2$s\nSugerencia: %3$s</string>
+    <string name="dj_analyze_source_llm">Analizado por el Pack DJ-LLM, en este dispositivo.</string>
+    <string name="dj_analyze_source_deterministic">Modo determinista: instalá el Pack DJ-LLM en Ajustes → DJ IA para un análisis más fino.</string>
+    <string name="dj_analyze_no_lyrics">Sin letra en el archivo: se analizó solo el título.</string>
+    <string name="dj_analyze_apply_genre">Usar el género sugerido</string>
+    <string name="dj_analyze_genre_applied">Género aplicado.</string>
+
+    <!-- D5 — exportar las estadísticas -->
+    <string name="stats_export_csv">Exportar CSV (reproducciones)</string>
+    <string name="stats_export_json">Exportar JSON (resumen y reproducciones)</string>
+    <string name="stats_export_subject">Estadísticas de RetroMusicPlayer (%1$d reproducciones)</string>
+    <string name="stats_export_empty">Todavía no hay reproducciones guardadas en este período.</string>
+
+    <!-- D2 — selector de período del Wrapped -->
+    <string name="stats_period_label">Período</string>
+    <string name="stats_period_day">Hoy</string>
+    <string name="stats_period_week">Semana</string>
+    <string name="stats_period_month">Mes</string>
+    <string name="stats_period_year">Año</string>
+
+    <!-- C2 — Clasificación de audio con IA (modelo YAMNet, ~4 MB, se descarga una vez) -->
+    <string name="audio_ai_title">Clasificación de audio con IA</string>
+    <string name="audio_ai_note">Identifica género, ambiente e instrumentos de cada canción de forma 100 % local. Descarga el modelo oficial de Google (~4 MB, una sola vez). No requiere cuenta ni nube.</string>
+    <string name="audio_ai_download">Descargar modelo</string>
+    <string name="audio_ai_downloaded">Modelo instalado. Ya podés usar la clasificación con IA.</string>
+    <string name="audio_ai_download_error">No se pudo descargar el modelo: %1$s</string>
+    <string name="audio_ai_remove">Quitar modelo</string>
+    <string name="audio_ai_removed">Modelo quitado. La clasificación con IA dejará de usarse.</string>
+    <string name="audio_ai_not_installed">Todavía no está instalado el modelo de IA de audio.</string>
+    <string name="audio_ai_installed">Modelo instalado (%1$d MB).</string>
+    <string name="audio_ai_status">Estado del modelo</string>
+    <string name="audio_ai_delete_confirm">¿Quitar el modelo de IA de audio?</string>
+    <string name="audio_ai_low_api">La clasificación con IA necesita Android 9 o superior.</string>
+
+    <!-- F3 — lista y reproducción privada del baúl -->
+    <string name="vault_play_all">Reproducir todo</string>
+    <string name="vault_shuffle">Aleatorio</string>
+    <string name="vault_empty">El baúl está vacío. Agregá una carpeta o archivos arriba.</string>
+    <string name="vault_item_count">%1$d canciones guardadas</string>
+    <string name="vault_item_delete">Quitar del baúl</string>
+    <string name="vault_delete_confirm">¿Quitar \"%1$s\" del baúl? El archivo se borra del almacenamiento privado de la app; los originales que vos trajiste no se tocan.</string>
+    <string name="vault_item_deleted">Quitado del baúl.</string>
+    <string name="vault_nothing_to_play">No hay nada para reproducir todavía.</string>
+
+    <!-- C2 — botón que dispara el análisis de audio (YAMNet) -->
+    <string name="action_audio_analyze">Analizar audio con IA</string>
+    <string name="audio_ai_analyzing">Analizando el audio…</string>
+    <string name="audio_ai_result_title">Análisis del audio</string>
+    <string name="audio_ai_no_model">Falta descargar el modelo de IA de audio. Andá a Ajustes → DJ IA y tocá «Descargar modelo».</string>
+    <string name="audio_ai_no_labels">No se detectó nada relevante en esta canción.</string>
+    <string name="audio_ai_cat_genre">Género</string>
+    <string name="audio_ai_cat_mood">Ambiente</string>
+    <string name="audio_ai_cat_instrument">Instrumentos</string>
+    <string name="audio_ai_cat_scene">Escena</string>
+    <string name="audio_ai_apply_genre">Usar el género sugerido</string>
+
+    <!-- E2/E3/E4 — Scrobbling -->
+    <string name="scrobble_settings_title">Scrobbling</string>
+    <string name="scrobble_settings_summary">Enviá lo que escuchás a ListenBrainz o Last.fm. Cola offline incluida.</string>
+    <string name="scrobble_listenbrainz_title">ListenBrainz</string>
+    <string name="scrobble_listenbrainz_enable">Activar ListenBrainz</string>
+    <string name="scrobble_listenbrainz_summary">Gratis y abierto. Pegá tu token de usuario desde listenbrainz.org/settings.</string>
+    <string name="scrobble_lb_token">Token de usuario</string>
+    <string name="scrobble_lb_token_summary">Se envía como cabecera de autorización. Nunca se comparte con nadie.</string>
+    <string name="scrobble_lastfm_title">Last.fm</string>
+    <string name="scrobble_lastfm_enable">Activar Last.fm</string>
+    <string name="scrobble_lastfm_summary">Scrobblear gratis; el scrobbling de Last.fm no requiere cuenta Pro. Creá una app en last.fm/api/account/create.</string>
+    <string name="scrobble_lastfm_api_key">API key</string>
+    <string name="scrobble_lastfm_api_key_summary">La de tu aplicación de Last.fm (32 caracteres).</string>
+    <string name="scrobble_lastfm_api_secret">API secret</string>
+    <string name="scrobble_lastfm_api_secret_summary">Sirve solo para firmar las peticiones en este dispositivo.</string>
+    <string name="scrobble_lastfm_login">Iniciar sesión</string>
+    <string name="scrobble_lastfm_login_summary">Usuario y contraseña para obtener la session key. La contraseña no se guarda.</string>
+    <string name="scrobble_privacy_title">Privacidad y cola</string>
+    <string name="scrobble_vault_opt_in">Scrobblear también el baúl</string>
+    <string name="scrobble_vault_warning">Esto rompe la privacidad del baúl: esas canciones aparecerían en tu perfil público de scrobbling.</string>
+    <string name="scrobble_pending_title">Scrobbles en cola</string>
+    <string name="scrobble_pending_count">%1$d esperándose por enviar</string>
+    <string name="scrobble_pending_discard">Descartar los pendientes</string>
+    <string name="scrobble_clear">Desconfigurar scrobbling</string>
+    <string name="scrobble_lb_login_title">Token de ListenBrainz</string>
+    <string name="scrobble_lb_login_hint">Pegá acá tu token de usuario</string>
+    <string name="scrobble_lfm_login_title">Iniciar sesión en Last.fm</string>
+    <string name="scrobble_lfm_username">Usuario</string>
+    <string name="scrobble_lfm_password">Contraseña</string>
+    <string name="scrobble_saved">Guardado.</string>
+    <string name="scrobble_login_ok">Sesión iniciada como %1$s.</string>
+    <string name="scrobble_login_error">No se pudo iniciar sesión: %1$s</string>
+    <string name="scrobble_missing_config">Primero cargá la API key y el API secret.</string>
+    <string name="scrobble_vault_confirm">¿Activar el scrobbling del baúl? Las canciones que guardaste ahí aparecerían en tu perfil público. Podés desactivarlo cuando quieras.</string>
+    <string name="scrobble_discard_confirm">¿Descartar todos los scrobbles que están esperando envio? Se pierden.</string>
+    <string name="scrobble_clear_confirm">¿Borrar todas las claves y preferencias de scrobbling?</string>
+    <string name="scrobble_cleared">Scrobbling desconfigurado.</string>
+    <string name="scrobble_discarded">Pendientes descartados.</string>
+
+    <!-- A4 — Editor de tags por lotes -->
+    <string name="batch_tag_title">Edición por lote (%1$d archivos)</string>
+    <string name="batch_tag_empty">No hay archivos en el lote.</string>
+    <string name="batch_tag_empty_selection">Seleccioná al menos un archivo.</string>
+    <string name="batch_tag_no_changes">No se especificaron cambios.</string>
+    <string name="batch_tag_no_changes_detected">No hay cambios para aplicar.</string>
+    <string name="batch_tag_select_all">Seleccionar todo</string>
+    <string name="batch_tag_edit_tags">Editar tags</string>
+    <string name="batch_tag_undo">Deshacer</string>
+    <string name="batch_tag_apply">Aplicar</string>
+    <string name="batch_tag_apply_preview">Aplicar cambios</string>
+    <string name="batch_tag_undo_title">Deshacer cambios</string>
+    <string name="batch_tag_undo_confirm">¿Deshacer los cambios del último lote?</string>
+    <string name="batch_tag_undo_apply">Sí, deshacer</string>
+    <string name="batch_tag_undone">Cambios deshechos.</string>
+    <string name="batch_tag_edit_title">Editar tags de varios archivos</string>
+    <string name="batch_tag_preview_title">Vista previa de cambios</string>
+    <string name="batch_tag_applied">Cambios aplicados.</string>
+    <string name="batch_tag_hint_title">Título</string>
+    <string name="batch_tag_hint_artist">Artista</string>
+    <string name="batch_tag_hint_album">Álbum</string>
+    <string name="batch_tag_hint_genre">Género</string>
+    <string name="batch_tag_hint_year">Año</string>
+    <string name="batch_tag_nothing_to_undo">No hay nada que deshacer.</string>
+    <string name="batch_tag_clean_titles">Limpiar títulos</string>
+    <string name="batch_tag_clean_preview_title">Limpiar títulos basura</string>
+    <string name="batch_tag_clean_apply">Limpiar</string>
+    <string name="batch_tag_nothing_to_clean">No hay títulos con sufijos para limpiar.</string>
+    <string name="batch_tag_cleaned">Títulos limpiados.</string>
+
+    <string name="action_batch_tag_editor">Editar tags de varios</string>
+    <string name="action_rename_files">Renombrar archivos</string>
+
+    <!-- C4 — Duplicados por huella acústica -->
+    <string name="duplicate_scan_title">Duplicados por huella acústica</string>
+    <string name="duplicate_scan_button">Escanear duplicados</string>
+    <string name="duplicate_scan_cancel">Cancelar escaneo</string>
+    <string name="duplicate_scan_progress">Escaneando %1$d de %2$d canciones…</string>
+    <string name="duplicate_scan_done">Escaneo completo: %1$d grupos de duplicados encontrados</string>
+    <string name="duplicate_scan_none">No se encontraron duplicados por huella acústica.</string>
+    <string name="duplicate_group_representative">Referente</string>
+    <string name="duplicate_group_member">Copia</string>
+    <string name="duplicate_group_similarity">Similitud: %.0f%%</string>
+    <string name="duplicate_threshold_title">Umbral de Hamming</string>
+    <string name="duplicate_threshold_summary">0.30 = estricto (solo iguales); 0.50 = permisivo (incluye versiones en vivo)</string>
+    <string name="duplicate_no_fingerprint">No se pudo calcular la huella de este archivo</string>
+    <string name="duplicate_cancelled">Escaneo cancelado por el usuario</string>
+    <string name="duplicate_fpcalc_unavailable">Librería de huella acústica no disponible en este dispositivo</string>
+
+    <!-- H3 — Renombrado de archivos por patrón -->
+    <string name="rename_title">Renombrar archivos</string>
+    <string name="rename_pattern_hint">Patrón (ej. {artista} - {título})</string>
+    <string name="rename_folder">Carpeta</string>
+    <string name="rename_apply">Aplicar renombrado</string>
+    <string name="rename_no_songs">No hay canciones para renombrar.</string>
+    <string name="rename_empty">Selecciona canciones y un patrón para ver el preview.</string>
+    <string name="rename_status_ok">Listo</string>
+    <string name="rename_status_same">Sin cambios</string>
+    <string name="rename_status_collision">Omitido: %s</string>
+    <string name="rename_status_vault">Baúl privado (no se toca)</string>
+    <string name="rename_status_readonly">Solo lectura</string>
+    <string name="rename_status_error">Error: %s</string>
+    <string name="rename_apply_button">Aplicar (%1$d de %2$d)</string>
+    <string name="rename_confirm_title">¿Renombrar archivos?</string>
+    <string name="rename_confirm_message">Se renombrarán %d archivo(s). ¿Continuar?</string>
+    <string name="rename_result_renamed">%d renombrado(s)</string>
+    <string name="rename_result_skipped">%d omitido(s)</string>
+    <string name="rename_result_errors">%d error(es)</string>
+    <string name="rename_nothing_to_do">No hubo cambios que aplicar.</string>
+    <string name="rename_error_general">Ocurrió un error al renombrar.</string>
+
+    <!-- D2/D3 — géneros y emociones en stats -->
+    <string name="stats_top_genres">Top géneros</string>
+    <string name="stats_emotions_title">Emociones</string>
+    <string name="stats_emotions_empty">No hay emociones para mostrar en este período.</string>
 </resources>

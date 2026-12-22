@@ -26,6 +26,7 @@ import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.appthemehelper.common.ATHToolbarActivity
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.DuplicateScanActivity
 import code.name.monkey.retromusic.adapter.base.AbsMultiSelectAdapter
 import code.name.monkey.retromusic.databinding.FragmentMainRecyclerBinding
 import code.name.monkey.retromusic.dialogs.CreatePlaylistDialog
@@ -202,6 +203,14 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
                 R.id.settings_fragment,
                 null,
                 navOptions
+            )
+            R.id.action_stats -> findNavController().navigate(
+                R.id.stats_fragment,
+                null,
+                navOptions
+            )
+            R.id.action_duplicates -> startActivity(
+                DuplicateScanActivity.newIntent(requireContext())
             )
             R.id.action_import_playlist -> ImportPlaylistDialog().show(
                 childFragmentManager,

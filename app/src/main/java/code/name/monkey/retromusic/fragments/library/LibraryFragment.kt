@@ -27,6 +27,7 @@ import code.name.monkey.appthemehelper.ThemeStore
 import code.name.monkey.appthemehelper.common.ATHToolbarActivity.getToolbarBackgroundColor
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.DuplicateScanActivity
 import code.name.monkey.retromusic.databinding.FragmentLibraryBinding
 import code.name.monkey.retromusic.dialogs.CreatePlaylistDialog
 import code.name.monkey.retromusic.dialogs.ImportPlaylistDialog
@@ -105,6 +106,14 @@ class LibraryFragment : AbsMainActivityFragment(R.layout.fragment_library) {
                 R.id.settings_fragment,
                 null,
                 navOptions
+            )
+            R.id.action_stats -> findNavController().navigate(
+                R.id.stats_fragment,
+                null,
+                navOptions
+            )
+            R.id.action_duplicates -> startActivity(
+                DuplicateScanActivity.newIntent(requireContext())
             )
             R.id.action_import_playlist -> ImportPlaylistDialog().show(
                 childFragmentManager,

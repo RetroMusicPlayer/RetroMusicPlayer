@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Preferencias de privacidad del baúl y scrobbling -->
+    <bool name="pref_scrobble_opt_in_default" translatable="false">false</bool>
+    <bool name="pref_scrobble_include_vault_default" translatable="false">false</bool>
+</resources>

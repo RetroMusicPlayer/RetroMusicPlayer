@@ -64,6 +64,8 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ColorCallback {
             R.id.themeSettingsFragment -> R.string.general_settings_title
             R.id.aboutActivity -> R.string.action_about
             R.id.backup_fragment -> R.string.backup_restore_title
+            R.id.djIaSettingsFragment -> R.string.dj_ia_settings_title
+            R.id.scrobbleSettingsFragment -> R.string.scrobble_settings_title
             else -> R.id.action_settings
         }
         return getString(idRes)

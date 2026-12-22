@@ -2,6 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- C2: MediaPipe Tasks declara minSdk 28 en sus AAR (audio y core). No subimos el
+         minSdk global: se fuerza el merge y AudioTagService bloquea su uso en API < 28
+         con una guardia SDK_INT, para no dejar fuera a Android 7/8. -->
+    <uses-sdk tools:overrideLibrary="com.google.mediapipe.tasks.audio,com.google.mediapipe.tasks.core" />
+
     <uses-permission
         android:name="android.permission.BLUETOOTH"
         android:maxSdkVersion="30" />
@@ -138,6 +143,9 @@
         </activity>
         <activity android:name=".activities.tageditor.AlbumTagEditorActivity" />
         <activity android:name=".activities.tageditor.SongTagEditorActivity" />
+        <activity android:name=".activities.tageditor.BatchTagEditorActivity" />
+        <activity android:name=".activities.DuplicateScanActivity" />
+        <activity android:name=".activities.RenameFilesActivity" />
         <activity android:name=".activities.SupportDevelopmentActivity" />
         <activity android:name=".activities.LicenseActivity" />
         <activity android:name=".activities.bugreport.BugReportActivity" />

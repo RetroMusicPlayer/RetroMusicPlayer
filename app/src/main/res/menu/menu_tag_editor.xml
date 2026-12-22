@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2019 Hemanth Savarala.
+  ~
+  ~ Licensed under the GNU General Public License v3
+  ~
+  ~ This is free software: you can redistribute it and/or modify it under
+  ~ the terms of the GNU General Public License as published by
+  ~  the Free Software Foundation either version 3 of the License, or (at your option) any later version.
+  ~
+  ~ This software is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+  ~ without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+  ~ See the GNU General Public License for more details.
+  -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_identify"
+        android:icon="@drawable/ic_search"
+        android:title="@string/action_identify"
+        app:showAsAction="ifRoom" />
+    <!-- A4/B3/A5: metadatos + letra + portada online. Va al overflow para no
+         desbordar la barra en pantallas chicas (identify ya usa ifRoom). -->
+    <item
+        android:id="@+id/action_metadata"
+        android:icon="@drawable/ic_website"
+        android:title="@string/action_metadata"
+        app:showAsAction="never" />
+    <!-- DJ IA: análisis con el pack local; también en el overflow. -->
+    <item
+        android:id="@+id/action_dj_analyze"
+        android:icon="@drawable/ic_dashboard"
+        android:title="@string/action_dj_analyze"
+        app:showAsAction="never" />
+    <!-- C2: clasificación del audio con YAMNet (modelo descargable en Ajustes > DJ IA). -->
+    <item
+        android:id="@+id/action_audio_analyze"
+        android:icon="@drawable/ic_equalizer"
+        android:title="@string/action_audio_analyze"
+        app:showAsAction="never" />
+</menu>

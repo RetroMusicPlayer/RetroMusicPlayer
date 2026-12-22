@@ -37,4 +37,18 @@
         android:icon="@drawable/ic_select_all"
         android:title="@string/select_all"
         app:showAsAction="ifRoom" />
+
+    <!-- A4 / H3: editor de tags en lote y renombrado por patrón desde cualquier
+         selección múltiple de canciones (listas, álbumes, artistas, carpetas). -->
+    <item
+        android:id="@+id/action_batch_tag_editor"
+        android:icon="@drawable/ic_edit"
+        android:title="@string/action_batch_tag_editor"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_rename_files"
+        android:icon="@drawable/ic_edit"
+        android:title="@string/action_rename_files"
+        app:showAsAction="ifRoom" />
 </menu>

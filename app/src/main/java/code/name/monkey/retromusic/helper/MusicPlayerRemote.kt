@@ -25,12 +25,18 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.fragments.stats.VaultRepository
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.service.CastPlayer
 import code.name.monkey.retromusic.service.MusicService
+import code.name.monkey.retromusic.service.vault.VaultSongMapper
 import code.name.monkey.retromusic.util.getExternalStorageDirectory
 import code.name.monkey.retromusic.util.logE
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.io.File
@@ -44,6 +50,10 @@ object MusicPlayerRemote : KoinComponent {
     var musicService: MusicService? = null
 
     private val songRepository by inject<SongRepository>()
+    private val vaultRepository by inject<VaultRepository>()
+
+    /** Scope propio para las cargas del baúl (Room, dispatch IO); fire-and-forget acotado. */
+    private val vaultScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @JvmStatic
     val isPlaying: Boolean
@@ -455,6 +465,72 @@ object MusicPlayerRemote : KoinComponent {
     private fun getSongIdFromMediaProvider(uri: Uri): String {
         return DocumentsContract.getDocumentId(uri).split(":".toRegex())
             .dropLastWhile { it.isEmpty() }.toTypedArray()[1]
+    }
+
+    // ── Baúl privado (F3: reproducción privada del baúl) ─────────────────────
+
+    /**
+     * Reproduce un único ítem del baúl (abre una cola de uno con él).
+     *
+     * Carga la entidad desde Room, la mapea a [code.name.monkey.retromusic.service.vault.VaultSong]
+     * (canción fantasma con id sintético, sin MediaStore) y abre la cola. El origen de
+     * reproducción lo pone MusicService/openCurrent (VaultPlaybackOrigin → in_vault=true).
+     * Requiere el servicio bind-ado (como el resto de esta API); si no lo está, no hace nada.
+     */
+    @JvmStatic
+    fun playFromVault(vaultItemId: Long) {
+        val service = musicService
+        if (service == null) {
+            logE("playFromVault: MusicService no está bind-ado")
+            return
+        }
+        vaultScope.launch {
+            val item = vaultRepository.findById(vaultItemId)
+            if (item == null) {
+                service.showToast(R.string.unplayable_file)
+                return@launch
+            }
+            val song = VaultSongMapper.fromEntity(item)
+            doOpenQueue(listOf(song), 0, true, MusicService.SHUFFLE_MODE_NONE)
+        }
+    }
+
+    /**
+     * Abre una cola sola de canciones del baúl (en el orden de [vaultItemIds]).
+     *
+     * @param shuffle si es true, arranca en una posición aleatoria (openAndShuffleQueue).
+     * Para mezclar baúl + biblioteca de forma controlada, mapeá los ítems con
+     * [VaultSongMapper.fromEntity] y pasá la lista mixta a [openQueue]/[enqueue]/[playNext].
+     */
+    @JvmStatic
+    fun playVaultQueue(vaultItemIds: List<Long>, shuffle: Boolean = false) {
+        val service = musicService
+        if (service == null || vaultItemIds.isEmpty()) {
+            return
+        }
+        vaultScope.launch {
+            val items = vaultRepository.listByIds(vaultItemIds)
+            if (items.isEmpty()) {
+                service.showToast(R.string.unplayable_file)
+                return@launch
+            }
+            val songs = VaultSongMapper.fromEntities(items)
+            if (shuffle) {
+                openAndShuffleQueue(songs, true)
+            } else {
+                openQueue(songs, 0, true)
+            }
+        }
+    }
+
+    /**
+     * Purga la cola de reproducción de un ítem del baúl borrado. La UI debe invocar esto
+     * después de `VaultRepository.deleteItem(id)` (que borra fila + blob privado) para que
+     * no queden referencias colgando.
+     */
+    @JvmStatic
+    fun onVaultItemDeleted(vaultItemId: Long) {
+        musicService?.removeVaultSongsFromQueue(listOf(vaultItemId))
     }
 
     fun switchToRemotePlayback(castPlayer: CastPlayer) {

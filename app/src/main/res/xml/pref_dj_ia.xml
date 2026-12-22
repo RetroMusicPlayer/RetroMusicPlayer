@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DJ IA — Gestor de Pack DJ-LLM.
+
+  El modelo NO va quemado en el APK: se descarga a filesDir/models/ desde acá.
+  Sin pack instalado, el DJ funciona en modo determinista (fallback automático).
+  Los estilos ATE* y los layouts list_item_view* son los del resto de la app,
+  para no romper la estética existente (Regla 3 de PROJECT_RULES.md).
+-->
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/dj_ia_pack_title" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_ia_pack_status"
+        android:layout="@layout/list_item_view"
+        android:selectable="false"
+        android:title="@string/dj_ia_pack_status"
+        app:icon="@drawable/ic_sd_storage" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_ia_pack_download"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/dj_ia_pack_summary"
+        android:title="@string/dj_ia_pack_download"
+        app:icon="@drawable/ic_save" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_ia_pack_delete"
+        android:layout="@layout/list_item_view"
+        android:title="@string/dj_ia_pack_delete"
+        app:icon="@drawable/ic_delete" />
+
+    <!-- C2: modelo de clasificación de audio (YAMNet, ~4 MB). Vive acá junto al
+         Pack DJ-LLM porque las dos son descargas de modelos del copiloto.
+         Se oculta en Android < 9 desde el fragment (MediaPipe tasks exige API 28). -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:key="audio_ai_category"
+        android:layout="@layout/preference_category_title"
+        android:title="@string/audio_ai_title" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:id="@+id/audio_ai_status"
+        android:key="audio_ai_status"
+        android:layout="@layout/list_item_view"
+        android:selectable="false"
+        android:title="@string/audio_ai_status"
+        app:icon="@drawable/ic_sd_storage" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:id="@+id/audio_ai_download"
+        android:key="audio_ai_download"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/audio_ai_note"
+        android:title="@string/audio_ai_download"
+        app:icon="@drawable/ic_save" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:id="@+id/audio_ai_remove"
+        android:key="audio_ai_remove"
+        android:layout="@layout/list_item_view"
+        android:title="@string/audio_ai_remove"
+        app:icon="@drawable/ic_delete" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/dj_ia_settings_title" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_ia_note"
+        android:layout="@layout/list_item_view_no_title"
+        android:selectable="false"
+        android:title="@string/dj_ia_engine_note" />
+
+</androidx.preference.PreferenceScreen>
