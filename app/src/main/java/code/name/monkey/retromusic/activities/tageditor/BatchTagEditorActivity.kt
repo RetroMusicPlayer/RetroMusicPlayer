@@ -303,27 +303,20 @@ class BatchTagEditorActivity : AppCompatActivity() {
     }
 
     private fun performUndo() {
-        val changes = mutableMapOf<JaudioFieldKey, String>()
-        for ((path, originals) in undoSnapshot) {
-            for ((field, value) in originals) {
-                changes[field] = value
-            }
-        }
-
-        val fieldKeyValueMap = LinkedHashMap<JaudioFieldKey, String>()
-        for ((field, value) in changes) {
-            fieldKeyValueMap[field] = value
-        }
-
-        val info = code.name.monkey.retromusic.model.AudioTagInfo(
-            filePaths = undoSnapshot.keys.toList(),
-            fieldKeyValueMap = fieldKeyValueMap,
-            artworkInfo = null
-        )
+        // A7: cada archivo recupera SUS valores originales. Antes se armaba un único
+        // mapa con el último archivo del snapshot y se escribía a todos.
+        val snapshot = undoSnapshot.mapValues { LinkedHashMap(it.value) }
 
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
-                TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)
+                for ((path, originals) in snapshot) {
+                    val info = code.name.monkey.retromusic.model.AudioTagInfo(
+                        filePaths = listOf(path),
+                        fieldKeyValueMap = originals,
+                        artworkInfo = null
+                    )
+                    TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)
+                }
             }
             withContext(Dispatchers.Main) {
                 undoSnapshot.clear()
