@@ -39,7 +39,7 @@
 | C1 | Huella acústica | Chromaprint/fpcalc → AcoustID → MBID | ✅ | Chromaprint + AcoustID | ACRCloud, AudD | 1270 huellas listas en Music2 |
 | C2 | Reconocimiento con IA | Identificar canción/artista/género/mood con modelos | 🚧 | PANNs/YAMNet local | MERT, CLAP, ACRCloud, AudD | **Cableado 21-dic**: MediaPipe `tasks-audio:1.5.0` + `AudioTagService` + `YamnetLabelMap` + **descargador del modelo** (`AudioModelDownloader`, `yamnet.tflite` 4 126 810 B, SHA-256 `4d8b4a53…84faf` recalculado y verificado, magia `TFL3`) con botón en Ajustes → DJ IA. **Botón de análisis cableado 21-dic**: «Analizar audio con IA» en el editor de canciones, con progreso real y «Usar el género sugerido» |
 | C3 | Reconocimiento del entorno | Micrófono/AudioPlaybackCapture | 💡 | AudioRecord | MediaProjection | Requiere permiso RECORD_AUDIO |
-| C4 | Deduplicación por huella | Detectar duplicados no exactos | 📐 | Comparación Hamming | Recording ID AcoustID | Offline; cuarentena |
+| C4 | Deduplicación por huella | Detectar duplicados no exactos | ✅ | Comparación Hamming | Recording ID AcoustID | **Cableado 21-dic**: `FingerprintDecoder` + `DuplicateScanRepository` + `DuplicateModels`. Escáner offline con caché JSON atómico, umbral Hamming 0.30 configurable, cancelable. Sin UI todavía (falta pantalla para ver grupos y elegir qué conservar). Regla 9: nunca borra ni mueve |
 | C5 | Identificación de archivos sin metadata | Flujo para “no match” | 🚧 | AcoustID + MB | IA audio | Casos Music2 sin coincidencia |
 | C6 | Detección de artista erróneo | Ej. “Juan Luis Albornoz” vs Pedro Mateo | 💡 | IA audio + MB | Shazam | Regla 3 |
 
@@ -48,8 +48,8 @@
 | ID | Función | Descripción | Estado | Principal | Alternativas | Notas |
 |---|---|---|---|---|---|---|
 | D1 | Registro de eventos | `play_events` con timestamp, ms_played, completed | ✅ | Room v25 | HistoryStore legado | `PlayEventRecorder` + 3 hooks en `MusicService` |
-| D2 | Wrapped diario/semanal/mensual/anual | Tarjetas, transiciones, top artists/songs/albums/genres/minutes | 🚧 | Room + UI XML | — | **Selector de período HECHO 21-dic** (`MaterialButtonToggleGroup` hoy/semana/mes/año → `StatsViewModel.rangeFor`, "Hoy" = día local desde medianoche). Falta: transiciones entre tarjetas, géneros en el top y emociones (D3) |
-| D3 | Emociones/mood | Tags de mood con IA | 💡 | PANNs/Essentia | — | Regla 3 |
+| D2 | Wrapped diario/semanal/mensual/anual | Tarjetas, transiciones, top artists/songs/albums/genres/minutes | ✅ | Room + UI XML | — | **Cableado 21-dic**: selector de período (hoy/semana/mes/año), top géneros con `genreAggregate` en Room (sin migración), transiciones entre tarjetas con `ViewPropertyAnimator` respetando "reducir movimiento". Falta: exportar géneros en CSV/JSON (D5 ya existe) |
+| D3 | Emociones/mood | Tags de mood con IA | ✅ | `DjIaEngine.analyzeLyrics` + diccionario género→emoción | — | **Cableado 21-dic**: distribución de emociones determinista y local (sin red, sin LLM). Combina género del evento + análisis de título con `DjIaEngine`. Respeta `includeVault` (baúl excluido en modo público) |
 | D4 | Stats públicas vs baúl | Flag `in_vault`; vista privada con 3 toques | ✅ | Room + UI | — | `includeVault` + gesto 3 toques (J5) |
 | D5 | Exportar Wrapped | Imagen/CSV/JSON | ✅ | Canvas/Bitmap | Share Instagram Story | PNG (`StatsCardExporter`, FAB) + **CSV y JSON (`StatsDataExporter`, overflow de stats)** vía FileProvider+ShareCompat. El CSV lleva una fila por reproducción con género/duración/completada/saltada/origen; el JSON agrega resumen y tops. Respeta `includeVault`: en modo público nunca exporta el baúl |
 | D6 | Stats desde ListenBrainz/Last.fm | Historial y agregados | 💡 | ListenBrainz | Last.fm (Pro) | Ver `alternatives.md` |
@@ -94,7 +94,7 @@
 |---|---|---|---|
 | H1 | Agrupación física por álbum/edición | 🅿️ | Excluida por el usuario en esta fase |
 | H2 | Orden y tags de edición | 🅿️ | Depende de H1 |
-| H3 | Renombrado de archivos por patrón | 💡 | No destructivo, con preview |
+| H3 | Renombrado de archivos por patrón | 🚧 | No destructivo, con preview | **Cableado 21-dic**: `RenameService` + `RenameFilesActivity` + `RenamePreviewAdapter`. Preview de cambios antes de aplicar, colisiones detectadas, baúl excluido, MediaStore actualizado. Falta: entrada de menú para lanzar la pantalla desde la biblioteca |
 
 ## I. Infraestructura / verificación
 
