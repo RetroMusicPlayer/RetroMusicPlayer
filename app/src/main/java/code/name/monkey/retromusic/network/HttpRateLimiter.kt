@@ -43,6 +43,7 @@ object HttpRateLimiter {
     const val MUSICBRAINZ = "musicbrainz"
     const val LRCLIB = "lrclib"
     const val COVER_ART = "coverart"
+    const val ACOUSTID = "acoustid"
 
     /** MusicBrainz: 1 req/s es su guía oficial. */
     const val MUSICBRAINZ_INTERVAL_MS = 1100L
@@ -52,6 +53,9 @@ object HttpRateLimiter {
 
     /** Cover Art Archive / Deezer / iTunes: más tolerantes, pero no los inundamos. */
     const val COVER_ART_INTERVAL_MS = 700L
+
+    /** AcoustID: recomienda ≤3 req/s; 400 ms entre llamadas deja margen. */
+    const val ACOUSTID_INTERVAL_MS = 500L
 
     private val mutexes = ConcurrentHashMap<String, Mutex>()
     private val lastCallAt = ConcurrentHashMap<String, Long>()

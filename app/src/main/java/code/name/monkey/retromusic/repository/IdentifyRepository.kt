@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.repository
 
 import android.util.LruCache
 import code.name.monkey.retromusic.network.AcoustidService
+import code.name.monkey.retromusic.network.HttpRateLimiter
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.service.identify.FingerprintService
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
@@ -81,13 +82,24 @@ class IdentifyRepository(
         val (duration, fp) = fingerprint
 
         val response = try {
-            acoustid.lookupPost(
-                client = keys.appKey,
-                fingerprint = fp,
-                duration = duration,
-                user = keys.userKey.ifBlank { null },
-                appKey = keys.appKey,
-                userKey = keys.userKey.ifBlank { null }
+            // I4: AcoustID recomienda no superar ~3 req/s. El limitador encadena las
+            // llamadas y absorbe 429/503 con backoff; si se agotan los intentos devuelve null.
+            HttpRateLimiter.withRetryOnRateLimit {
+                HttpRateLimiter.acquire(
+                    HttpRateLimiter.ACOUSTID,
+                    HttpRateLimiter.ACOUSTID_INTERVAL_MS
+                )
+                acoustid.lookupPost(
+                    client = keys.appKey,
+                    fingerprint = fp,
+                    duration = duration,
+                    user = keys.userKey.ifBlank { null },
+                    appKey = keys.appKey,
+                    userKey = keys.userKey.ifBlank { null }
+                )
+            } ?: return@withContext IdentifyResult(
+                ok = false,
+                error = "AcoustID está limitando pedidos; probá de nuevo en unos segundos."
             )
         } catch (e: Exception) {
             // No logueamos la excepción: podría incluir la URL con la huella.
@@ -112,7 +124,14 @@ class IdentifyRepository(
 
         val mbid = bestRecording!!.id!!
         val enriched = try {
-            musicBrainz.getRecording(mbid)
+            // I4: MusicBrainz exige ~1 req/s; comparte cupo con MetadataRepository.
+            HttpRateLimiter.withRetryOnRateLimit {
+                HttpRateLimiter.acquire(
+                    HttpRateLimiter.MUSICBRAINZ,
+                    HttpRateLimiter.MUSICBRAINZ_INTERVAL_MS
+                )
+                musicBrainz.getRecording(mbid)
+            }
         } catch (e: Exception) {
             null // El enriquecimiento es best-effort; AcoustID ya nos dio título/artista/álbum.
         }
