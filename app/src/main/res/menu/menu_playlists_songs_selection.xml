@@ -44,4 +44,10 @@
         android:icon="@drawable/ic_edit"
         android:title="@string/action_batch_tag_editor"
         app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_rename_files"
+        android:icon="@drawable/ic_edit"
+        android:title="@string/action_rename_files"
+        app:showAsAction="ifRoom" />
 </menu>

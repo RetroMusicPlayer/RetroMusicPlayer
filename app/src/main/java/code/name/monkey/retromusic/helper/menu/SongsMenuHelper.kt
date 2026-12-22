@@ -19,6 +19,7 @@ import androidx.fragment.app.FragmentActivity
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.dialogs.AddToPlaylistDialog
 import code.name.monkey.retromusic.dialogs.DeleteSongsDialog
+import code.name.monkey.retromusic.activities.RenameFilesActivity
 import code.name.monkey.retromusic.activities.tageditor.BatchTagEditorActivity
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
@@ -76,6 +77,14 @@ object SongsMenuHelper : KoinComponent {
                 if (paths.isNotEmpty()) {
                     activity.startActivity(
                         BatchTagEditorActivity.intent(activity, paths, titles)
+                    )
+                }
+                return true
+            }
+            R.id.action_rename_files -> {
+                if (songs.isNotEmpty()) {
+                    activity.startActivity(
+                        RenameFilesActivity.newIntent(activity, songs)
                     )
                 }
                 return true
