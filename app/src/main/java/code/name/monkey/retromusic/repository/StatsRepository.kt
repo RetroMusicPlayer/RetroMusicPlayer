@@ -88,8 +88,7 @@ class StatsRepository(private val playEventDao: PlayEventDao) {
                     minutes = aggRows.sumOf { it.msPlayed } / 60_000L
                 )
             }
-            .sortedByDescending { it.plays }
-            .thenBy { it.genre }
+            .sortedWith(compareByDescending<TopGenreRow> { it.plays }.thenBy { it.genre })
             .take(limit)
         return merged
     }

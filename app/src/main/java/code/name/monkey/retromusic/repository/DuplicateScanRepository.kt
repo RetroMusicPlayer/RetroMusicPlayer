@@ -161,10 +161,8 @@ class DuplicateScanRepository(
      * Devuelve los grupos del último escaneo persistido en disco (sin re-escanear).
      * Devuelve lista vacía si no hay escaneo previo.
      */
-    fun groups(): List<DuplicateGroup> = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            loadScanStateLocked()?.toGroups() ?: emptyList()
-        }
+    suspend fun groups(): List<DuplicateGroup> = withContext(Dispatchers.IO) {
+        loadScanStateLocked()?.toGroups() ?: emptyList()
     }
 
     /** Umbral del último escaneo (útil para mostrarlo en la UI). */
@@ -279,7 +277,7 @@ class DuplicateScanRepository(
         }
 
         return groups.mapIndexed { index, builder ->
-            val simSum = builder.members.sumOf { it.similarityToRepresentative }
+            val simSum = builder.members.fold(0f) { acc, m -> acc + m.similarityToRepresentative }
             val score = if (builder.members.isEmpty()) 1.0f else simSum.div(builder.members.size.toFloat())
             DuplicateGroup(
                 id = "group-${index + 1}",
@@ -348,7 +346,7 @@ class DuplicateScanRepository(
     }
 
     private suspend fun loadScanStateLocked(): DuplicateScanState? {
-        mutex.withLock {
+        return mutex.withLock {
             if (stateLoaded) return@withLock lastScanState
             val state = try {
                 if (!scanStateFile.exists()) {
@@ -389,21 +387,18 @@ class DuplicateScanRepository(
     private fun DuplicateScanState.toGroups(): List<DuplicateGroup> {
         // Reconstruir DuplicateSongInfo desde snapshot (sin bits, solo metadatos).
         // Los grupos se devuelven con miembros que no tienen bits (suficiente para la UI).
-        val groups = mutableListOf<DuplicateGroup>()
-        for (gs in groups) {
-            // Necesitamos las Song completas; las buscamos por id en la biblioteca.
-            // Como groups() se llama tras scan(), usamos songRepository.songs() como lookup.
-            val allSongs = songRepository.songs()
-            val byId = allSongs.associateBy { it.id }
-            val repSong = byId[gs.representativeSongId] ?: continue
+        if (groups.isEmpty()) return emptyList()
+        val byId = songRepository.songs().associateBy { it.id }
+        return groups.mapNotNull { gs ->
+            val repSong = byId[gs.representativeSongId] ?: return@mapNotNull null
             val representative = DuplicateSongInfo(
                 song = repSong,
                 fingerprintBase64 = "",
                 durationSeconds = (repSong.duration / 1000).toInt(),
                 similarityToRepresentative = 1.0f
             )
-            val members = gs.memberSongIds.mapNotNull { mbId ->
-                byId[mbId]?.let { song ->
+            val members = gs.memberSongIds.mapNotNull { memberId ->
+                byId[memberId]?.let { song ->
                     DuplicateSongInfo(
                         song = song,
                         fingerprintBase64 = "",
@@ -412,15 +407,14 @@ class DuplicateScanRepository(
                     )
                 }
             }
-            groups.add(DuplicateGroup(
+            DuplicateGroup(
                 id = gs.id,
                 representative = representative,
                 members = members,
                 score = gs.score,
                 threshold = gs.threshold
-            ))
+            )
         }
-        return groups
     }
 
     private fun ensureNotCancelled(job: kotlinx.coroutines.Job?) {

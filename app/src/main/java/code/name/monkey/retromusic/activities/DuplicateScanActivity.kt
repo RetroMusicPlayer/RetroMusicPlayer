@@ -21,16 +21,18 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityDuplicateScanBinding
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.repository.DuplicateGroup
 import code.name.monkey.retromusic.repository.DuplicateScanRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -53,6 +55,9 @@ class DuplicateScanActivity : AppCompatActivity() {
     /** Coroutine propio: se cancela al salir para no seguir escaneando con la vista muerta. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** Job del escaneo en curso (para poder cancelarlo desde el botón Cancelar). */
+    private var scanJob: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityDuplicateScanBinding.inflate(layoutInflater)
@@ -66,7 +71,8 @@ class DuplicateScanActivity : AppCompatActivity() {
 
         binding.btnScan.setOnClickListener { startScan() }
         binding.btnCancel.setOnClickListener {
-            scope.cancel()
+            scanJob?.cancel()
+            scanJob = null
             binding.btnScan.isEnabled = true
             binding.btnCancel.isEnabled = false
             binding.tvStatus.text = getString(R.string.duplicate_cancelled)
@@ -77,13 +83,15 @@ class DuplicateScanActivity : AppCompatActivity() {
         binding.btnCancel.isEnabled = false
 
         // Si ya hay un escaneo previo, mostrarlo sin volver a escanear.
-        val groups = duplicateScanRepository.groups()
-        if (groups.isNotEmpty()) {
-            adapter.submit(groups)
-            binding.tvGroupsCount.text = getString(
-                R.string.duplicate_scan_done,
-                groups.size
-            )
+        scope.launch {
+            val groups = duplicateScanRepository.groups()
+            if (groups.isNotEmpty()) {
+                adapter.submit(groups)
+                binding.tvGroupsCount.text = getString(
+                    R.string.duplicate_scan_done,
+                    groups.size
+                )
+            }
         }
     }
 
@@ -94,33 +102,34 @@ class DuplicateScanActivity : AppCompatActivity() {
         binding.tvStatus.text = ""
         adapter.submit(emptyList())
 
-        scope.launch {
-            duplicateScanRepository.scan(
+        scanJob = scope.launch {
+            val result = duplicateScanRepository.scan(
                 progress = { processed, total ->
                     // El callback viene desde Dispatchers.IO; la UI va al hilo principal.
-                    binding.tvGroupsCount.text = getString(
-                        R.string.duplicate_scan_progress, processed, total
-                    )
+                    runOnUiThread {
+                        binding.tvGroupsCount.text = getString(
+                            R.string.duplicate_scan_progress, processed, total
+                        )
+                    }
                 }
-            ) { result ->
-                // El resultado llega desde Dispatchers.IO; volvemos al hilo principal.
-                binding.btnScan.isEnabled = true
-                binding.btnCancel.isEnabled = false
+            )
+            // El resultado llega desde Dispatchers.IO; volvemos al hilo principal.
+            binding.btnScan.isEnabled = true
+            binding.btnCancel.isEnabled = false
 
-                adapter.submit(result.groups)
+            adapter.submit(result.groups)
 
-                if (result.cancelled) {
-                    binding.tvStatus.text = getString(R.string.duplicate_cancelled)
-                } else if (result.groups.isEmpty()) {
-                    binding.tvStatus.text = getString(R.string.duplicate_scan_none)
-                    binding.tvGroupsCount.text = getString(R.string.duplicate_scan_done, 0)
-                } else {
-                    binding.tvStatus.text = ""
-                    binding.tvGroupsCount.text = getString(
-                        R.string.duplicate_scan_done,
-                        result.groups.size
-                    )
-                }
+            if (result.cancelled) {
+                binding.tvStatus.text = getString(R.string.duplicate_cancelled)
+            } else if (result.groups.isEmpty()) {
+                binding.tvStatus.text = getString(R.string.duplicate_scan_none)
+                binding.tvGroupsCount.text = getString(R.string.duplicate_scan_done, 0)
+            } else {
+                binding.tvStatus.text = ""
+                binding.tvGroupsCount.text = getString(
+                    R.string.duplicate_scan_done,
+                    result.groups.size
+                )
             }
         }
     }
@@ -138,20 +147,34 @@ class DuplicateScanActivity : AppCompatActivity() {
 
 /** Adaptador de grupos de duplicados: una fila por grupo con el representante y los miembros. */
 private class DuplicateGroupAdapter :
-    ArrayAdapter<DuplicateGroup>(null as Context, 0, emptyList()) {
+    RecyclerView.Adapter<DuplicateGroupAdapter.ViewHolder>() {
 
-    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-        val view = convertView ?: LayoutInflater.from(parent.context)
+    private val items = mutableListOf<DuplicateGroup>()
+
+    fun submit(newItems: List<DuplicateGroup>) {
+        items.clear()
+        items.addAll(newItems)
+        notifyDataSetChanged()
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+        val view = LayoutInflater.from(parent.context)
             .inflate(android.R.layout.simple_list_item_2, parent, false)
-        val group = getItem(position)!!
-        val text1 = view.findViewById<TextView>(android.R.id.text1)
-        val text2 = view.findViewById<TextView>(android.R.id.text2)
+        return ViewHolder(view)
+    }
 
+    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        val group = items[position]
         val representative = group.representative
         val members = group.members
-        text1.text = "${representative.song.title} - ${representative.song.artistName}"
-        text2.text = "${group.size} canciones · ${group.score.toInt()}% similitud · ${members.size} copia${if (members.size != 1) "s" else ""}"
+        holder.text1.text = "${representative.song.title} - ${representative.song.artistName}"
+        holder.text2.text = "${group.size} canciones · ${(group.score * 100).toInt()}% similitud · ${members.size} copia${if (members.size != 1) "s" else ""}"
+    }
 
-        return view
+    class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val text1: TextView = view.findViewById(android.R.id.text1)
+        val text2: TextView = view.findViewById(android.R.id.text2)
     }
 }

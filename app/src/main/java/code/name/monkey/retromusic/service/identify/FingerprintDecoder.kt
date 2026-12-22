@@ -32,6 +32,24 @@ import java.util.*
 object FingerprintDecoder {
 
     /**
+     * Umbral de distancia de Hamming normalizada por debajo del cual dos huellas
+     * se consideran el mismo tema.
+     *
+     * Justificación (evidencia Chromaprint / fpcalc):
+     * - Chromaprint genera ~32 bits por segundo de audio. Con length=120 s → ~3840 bits.
+     * - Misma canción a distinto bitrate (320 vs 128 kbps) o con ligera ecualización
+     *   suele diferir en < 15-20 % de bits (distancia < 0.20).
+     * - Versiones en vivo / remixes del mismo tema difieren más, típicamente 25-35 %.
+     * - Canciones distintas suelen diferir en > 45-50 % de bits (distancia > 0.45).
+     *
+     * Umbral 0.30: equilibra precisión (pocos falsos positivos entre temas distintos)
+     * y sensibilidad (captura 320↔128 kbps y algunas versiones en vivo). Es configurable
+     * por el usuario desde la UI. Para ser más permisivo con versiones en vivo, subir a
+     * 0.40-0.50; para ser más estricto, bajar a 0.20-0.25.
+     */
+    const val DEFAULT_HAMMING_THRESHOLD = 0.30f
+
+    /**
      * Decodifica una cadena de huella base64 de fpcalc en un array de bits (Boolean),
      * donde true = bit 1, false = bit 0.
      *
@@ -78,24 +96,4 @@ object FingerprintDecoder {
      */
     fun similarity(a: BooleanArray, b: BooleanArray): Float? =
         hammingDistance(a, b)?.let { 1.0f - it }
-
-    companion object {
-        /**
-         * Umbral de distancia de Hamming normalizada por debajo del cual dos huellas
-         * se consideran el mismo tema.
-         *
-         * Justificación (evidencia Chromaprint / fpcalc):
-         * - Chromaprint genera ~32 bits por segundo de audio. Con length=120 s → ~3840 bits.
-         * - Misma canción a distinto bitrate (320 vs 128 kbps) o con ligera ecualización
-         *   suele diferir en < 15-20 % de bits (distancia < 0.20).
-         * - Versiones en vivo / remixes del mismo tema difieren más, típicamente 25-35 %.
-         * - Canciones distintas suelen diferir en > 45-50 % de bits (distancia > 0.45).
-         *
-         * Umbral 0.30: equilibra precisión (pocos falsos positivos entre temas distintos)
-         * y sensibilidad (captura 320↔128 kbps y algunas versiones en vivo). Es configurable
-         * por el usuario desde la UI. Para ser más permisivo con versiones en vivo, subir a
-         * 0.40-0.50; para ser más estricto, bajar a 0.20-0.25.
-         */
-        const val DEFAULT_HAMMING_THRESHOLD = 0.30f
-    }
 }

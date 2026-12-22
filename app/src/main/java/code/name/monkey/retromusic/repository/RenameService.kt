@@ -120,12 +120,12 @@ class RealRenameService(private val context: Context) : RenameService {
                     is RenameStatus.Ok -> {
                         val result = renameFile(preview.currentPath, preview.proposedPath)
                         when (result) {
-                            is RenameResult.Ok -> {
+                            RenameFileResult.Ok -> {
                                 updateMediaStore(preview.currentPath, preview.proposedPath)
                                 scanFile(preview.proposedPath)
                                 applied += preview.copy(status = result.status)
                             }
-                            is RenameResult.Failed -> {
+                            is RenameFileResult.Failed -> {
                                 errors += preview.copy(status = RenameStatus.Error(result.reason))
                             }
                         }

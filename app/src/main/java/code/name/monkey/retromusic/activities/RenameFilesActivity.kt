@@ -99,7 +99,8 @@ class RenameFilesActivity : AppCompatActivity() {
             val okCount = previews.count { it.status is RenameStatus.Ok }
             runOnUiThread {
                 adapter.submitList(previews)
-                binding.emptyGroup.isVisible = previews.isEmpty()
+                val root = binding.emptyGroup.root
+        root.isVisible = previews.isEmpty()
                 binding.applyButton.isEnabled = okCount > 0
                 binding.applyButton.text = getString(
                     R.string.rename_apply_button,
