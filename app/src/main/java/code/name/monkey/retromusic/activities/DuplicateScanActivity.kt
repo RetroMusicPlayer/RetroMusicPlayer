@@ -36,6 +36,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
 import org.koin.android.ext.android.inject
 
 /**
@@ -111,7 +112,10 @@ class DuplicateScanActivity : AppCompatActivity() {
                             R.string.duplicate_scan_progress, processed, total
                         )
                     }
-                }
+                },
+                // C4: pasa el Job del escaneo para que «Cancelar» corte la cooperación
+                // dentro del repositorio (entre canciones) y no solo abandone la UI.
+                job = coroutineContext[Job]
             )
             // El resultado llega desde Dispatchers.IO; volvemos al hilo principal.
             binding.btnScan.isEnabled = true
