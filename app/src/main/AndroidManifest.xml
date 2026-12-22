@@ -144,6 +144,7 @@
         <activity android:name=".activities.tageditor.AlbumTagEditorActivity" />
         <activity android:name=".activities.tageditor.SongTagEditorActivity" />
         <activity android:name=".activities.tageditor.BatchTagEditorActivity" />
+        <activity android:name=".activities.DuplicateScanActivity" />
         <activity android:name=".activities.RenameFilesActivity" />
         <activity android:name=".activities.SupportDevelopmentActivity" />
         <activity android:name=".activities.LicenseActivity" />

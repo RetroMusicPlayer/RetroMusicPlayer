@@ -42,6 +42,7 @@
     <string name="action_set_as_ringtone">Set as ringtone</string>
     <string name="action_set_as_start_directory">Set as start directory</string>
     <string name="action_settings">"Settings"</string>
+    <string name="action_duplicates">Duplicados por huella</string>
     <string name="action_share">Share</string>
     <string name="action_shuffle_all">Shuffle all</string>
     <string name="action_shuffle_playlist">Shuffle playlist</string>
@@ -730,6 +731,7 @@
     <string name="batch_tag_nothing_to_undo">No hay nada que deshacer.</string>
 
     <string name="action_batch_tag_editor">Editar tags de varios</string>
+    <string name="action_rename_files">Renombrar archivos</string>
 
     <!-- C4 — Duplicados por huella acústica -->
     <string name="duplicate_scan_title">Duplicados por huella acústica</string>
