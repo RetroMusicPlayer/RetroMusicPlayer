@@ -150,7 +150,8 @@ class StatsViewModel(
         }
         val total = counts.values.sum()
         if (total == 0) return emptyMap()
-        return counts.mapValues { (it.value.toFloat() / total) * 100f }
+        return counts.mapKeys { it.key.name }
+            .mapValues { (it.value.toFloat() / total) * 100f }
     }
 
     /**

@@ -251,7 +251,7 @@ class DuplicateScanRepository(
         for (fs in songs) {
             var placed = false
             for (builder in groups) {
-                val dist = FingerprintDecoder.hammingDistance(fs.bits, builder.representative.bits)
+                val dist = FingerprintDecoder.hammingDistance(fs.bits, builder.representativeBits)
                 if (dist != null && dist <= threshold) {
                     val sim = 1.0f - dist
                     builder.members.add(DuplicateSongInfo(
@@ -280,7 +280,7 @@ class DuplicateScanRepository(
 
         return groups.mapIndexed { index, builder ->
             val simSum = builder.members.sumOf { it.similarityToRepresentative }
-            val score = if (builder.members.isEmpty()) 1.0f else simSum / builder.members.size.toFloat()
+            val score = if (builder.members.isEmpty()) 1.0f else simSum.div(builder.members.size.toFloat())
             DuplicateGroup(
                 id = "group-${index + 1}",
                 representative = builder.representative.copy(similarityToRepresentative = 1.0f),

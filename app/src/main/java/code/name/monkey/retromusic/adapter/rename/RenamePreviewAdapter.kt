@@ -30,7 +30,7 @@ import code.name.monkey.retromusic.repository.RenameStatus
  * Las filas no son seleccionables: el usuario confirma en masa con el botón Aplicar.
  */
 class RenamePreviewAdapter :
-    ListAdapter<RenamePreview, RenamePreviewAdapter.ViewHolder>(RenameDiffCallback()) {
+    ListAdapter<RenamePreview, RenamePreviewAdapter.ViewHolder>(RenameDiffCallback) {
 
     class ViewHolder(val binding: ItemRenamePreviewBinding) :
         RecyclerView.ViewHolder(binding.root) {
@@ -38,15 +38,15 @@ class RenamePreviewAdapter :
             binding.currentName.text = preview.currentFileName
             binding.proposedName.text = preview.newFileName
             binding.statusText.text = when (preview.status) {
-                is RenameStatus.Ok -> preview.itemContext.getString(R.string.rename_status_ok)
-                is RenameStatus.SkipSameName -> preview.itemContext.getString(R.string.rename_status_same)
-                is RenameStatus.SkipCollision -> preview.itemContext.getString(
+                is RenameStatus.Ok -> binding.root.context.getString(R.string.rename_status_ok)
+                is RenameStatus.SkipSameName -> binding.root.context.getString(R.string.rename_status_same)
+                is RenameStatus.SkipCollision -> binding.root.context.getString(
                     R.string.rename_status_collision,
                     preview.status.reason
                 )
-                is RenameStatus.SkipVault -> preview.itemContext.getString(R.string.rename_status_vault)
-                is RenameStatus.SkipReadonly -> preview.itemContext.getString(R.string.rename_status_readonly)
-                is RenameStatus.Error -> preview.itemContext.getString(
+                is RenameStatus.SkipVault -> binding.root.context.getString(R.string.rename_status_vault)
+                is RenameStatus.SkipReadonly -> binding.root.context.getString(R.string.rename_status_readonly)
+                is RenameStatus.Error -> binding.root.context.getString(
                     R.string.rename_status_error,
                     preview.status.reason
                 )
@@ -60,7 +60,6 @@ class RenamePreviewAdapter :
             binding.proposedName.setTextColor(
                 context.resources.getColor(color, context.theme)
             )
-            binding.executePendingBindings()
         }
     }
 

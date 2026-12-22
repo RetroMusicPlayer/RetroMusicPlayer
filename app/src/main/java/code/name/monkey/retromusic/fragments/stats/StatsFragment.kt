@@ -24,6 +24,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -67,7 +68,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
 
     /** Vista raíz del card de emociones (inflado vía <include> en el layout). */
     private val emotionsCard: View
-        get() = binding.includeEmotions
+        get() = binding.includeEmotions.root
 
     private val rvEmotions: RecyclerView
         get() = emotionsCard.findViewById(R.id.rv_emotions)
@@ -215,7 +216,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         val duration = if (reduceMotion) 0 else 300L
         val target = binding.root
         target.animate().cancel()
-        if (duration == 0) {
+        if (duration == 0L) {
             // Sin animación: aplicar estado final inmediatamente (reducir movimiento).
             target.alpha = 1f
             return
@@ -230,8 +231,10 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
      */
     private fun shouldReduceMotion(): Boolean {
         return try {
-            requireContext().contentResolver.getFloat(
-                Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+            Settings.Global.getFloat(
+                requireContext().contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
             ) == 0f
         } catch (_: Exception) {
             false
