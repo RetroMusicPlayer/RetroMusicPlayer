@@ -36,14 +36,14 @@
 
 | ID | Función | Ruta viable (más eficiente) | Cómo exprimirla / completarla | Estado · Esfuerzo |
 |---|---|---|---|---|
-| A1 | Limpieza de títulos | jaudiotagger batch + regex (quitar `(Official Video)`, `[LYRICS]`, `320kbps`, `HD`, `Official Audio`) | Vista preview diff antes/aplicar; patrones configurables; undo por snapshot | 💡 · 🟢 |
+| A1 | Limpieza de títulos | jaudiotagger batch + regex (`TitleCleaner`, quita `(Official Video)`, `[LYRICS]`, `320kbps`, `HD`, `Official Audio`) | **Implementado**: botón «Limpiar títulos» en `BatchTagEditorActivity` con preview y undo por snapshot; patrones configurables queda como mejora | ✅ · 🟢 |
 | A2 | Corregir artista | MusicBrainz `recording/?query=` + Deezer search; puntuar por título+duración | Score de confianza; modo batch "auto-corregir si score>umbral"; log de cambios | 🚧 · 🟡 |
 | A3 | Álbum/año/track/disco | MusicBrainz release-group por MBID; fallback Deezer/iTunes | Auto-rellenar campos vacíos desde el mejor match; normalizar año/track | ✅/🟡 |
-| A4 | **Editor avanzado** | jaudiotagger: campos existentes + ReplayGain (`TXXX:replaygain_track_gain`), BPM (`TXXX:TBPM`/`TBPM`), comment, custom (`FieldKey` extra) | **Cola `pending_tag` estilo AutomaTag** (revisión batch), diff/preview, undo (backup JSON), autocompletar álbum/artista/género | 📐 · 🟡 |
-| A5 | Portadas máxima calidad | CAA `coverartarchive.org/release/{mbid}/front-500` → Deezer `cover_xl` (1000px) → iTunes (600/1000px) | Cadena de fallback automática; resize; quitar portada; desde galería; cache disco TTL | ✅/🚧 · 🟡 |
+| A4 | **Editor avanzado** | jaudiotagger: campos existentes + ReplayGain (`TXXX:replaygain_track_gain`), BPM (`TXXX:TBPM`/`TBPM`), comment, custom (`FieldKey` extra) | **Batch + diff/preview + undo implementados** (`BatchTagEditorActivity`, accesible desde la selección múltiple); faltan ReplayGain, BPM, comment y custom; autocompletar álbum/artista/género desde MusicBrainz | 🚧 · 🟡 |
+| A5 | Portadas máxima calidad | CAA `coverartarchive.org/release/{mbid}/front-500` → Deezer `cover_xl` (1000px) → iTunes (600/1000px) | Cadena de fallback automática; resize; quitar portada; desde galería; cache disco TTL (pendiente, I5) | ✅ · 🟡 |
 | A6 | Portadas artista/fondos/logos | Fanart.tv `webservice.fanart.tv/v3/music/{mbid}` (key gratis) | Requiere MBID; opcional; TheAudioDB respaldo | 💡 · 🟡 |
-| A7 | Backup/undo de tags | Snapshot JSON de tags antes de escribir (ya hay backups TagFlow) | Undo automático por operación; restaurar selección | ✅ · 🟢 |
-| A8 | SAF Android 10+ | `DocumentFile`/`ContentResolver` cuando el path no es escribible; picker de carpeta SAF | Plan B: fork `jaudiotagger-kt` (escritura in-place vía FileDescriptor, R8-friendly) | 📐 · 🟡 |
+| A7 | Backup/undo de tags | Snapshot de tags antes de escribir en `BatchTagEditorActivity` | **Parcial**: undo por archivo en el editor por lotes (también en limpieza de títulos); falta undo en el editor individual y backup de tags | 🚧 · 🟢 |
+| A8 | SAF Android 10+ | `TagWriter.writeTagsToFilesR` (`MediaStore.createWriteRequest` en R+); `SAFUtil` existe | Escribir por SAF cuando el path no es accesible (hoy solo el editor de letras usa SAF); plan B: fork `jaudiotagger-kt` | 🚧 · 🟡 |
 | A9 | Previews de audio | Deezer `preview` 30s / iTunes `previewUrl` | Reproducir preview para confirmar el match antes de aplicar | 💡 · 🟢 |
 
 **Pipeline A (orden):** tags locales → si faltan, huella (C1) → MusicBrainz por MBID → CAA → confirmar usuario → `TagWriter.writeTagsToFiles` + `MediaScannerConnection.scanFile`.
@@ -52,13 +52,13 @@
 
 ## B. Letras
 
-**Base existente:** `LyricsFragment` + `LrcView` (LRC sync), `LyricUtil` (tag embebido + archivo `.lrc`), `LyricsService.kt` (**código muerto = enganche listo**).
+**Base existente:** `LyricsFragment` + `LrcView` (LRC sync), `LyricUtil` (tag embebido + archivo `.lrc`), `LrclibService` (activo) y `LyricsService.kt` (código muerto).
 
 | ID | Función | Ruta viable | Cómo exprimirla / completarla | Estado · Esfuerzo |
 |---|---|---|---|---|
 | B1 | Letras embebidas | Leer `FieldKey.LYRICS` (USLT/©lyr) | Ya funciona; mostrar origen (tag vs archivo vs online) | ✅ · 🟢 |
 | B2 | Sincronizadas | LRC/SYLT vía `LrcView` | Ya funciona; resaltar línea actual + click para seek | ✅/🚧 · 🟢 |
-| B3 | **Descarga online** | **LRCLIB** `GET /api/get?artist_name&track_name&album_name&duration` (duration = desambiguador ±2s); fallback `/api/search`. Header `User-Agent` para más límite | **Cablear `LyricsService`→LRCLIB**; guardar LRC como tag + archivo; búsqueda manual; **usar `lyricsfile` YAML con `hasWordSync` para karaoke palabra por palabra**; cache | 📐 · 🟢 |
+| B3 | **Descarga online** | **LRCLIB** `GET /api/get?artist_name&track_name&album_name&duration` (duration = desambiguador ±2s); fallback `/api/search`. Header `User-Agent` para más límite | **Implementado**: `LrclibService` + `MetadataRepository.fetchLyrics` + botón «Buscar metadatos» en el editor; quedan `lyricsfile` YAML con `hasWordSync` (karaoke) y la caché | ✅ · 🟢 |
 | B4 | Edición manual | Ya existe (normal + sync) | Pegar desde portapapeles; editar LRC | ✅ · 🟢 |
 | B5 | Traducciones | Experimental (NetEase) — **legalidad dudosa** | Marcar experimental o excluir; no bloquear | 💡 · 🟢 |
 
@@ -70,17 +70,17 @@
 
 | ID | Función | Ruta viable | Cómo exprimirla / completarla | Estado · Esfuerzo |
 |---|---|---|---|---|
-| C1 | **Huella acústica** | **`fpcalc-android` (JitPack, `.so` arm64 precompilados, NO compila NDK)** → `FpCalc.fpCalc(["-length","16",path])` → lookup **AcoustID** (`api.acoustid.org/v2/lookup?client=APP&user=USER&fingerprint=...&meta=recordings`) → MBID | Cachear `acoustid/mbid/isrc` en Room (no repetir); estrategia "huella como último recurso" (AutomaTag); batch; **ya hay credenciales** (app `Xff6YVtFIm`, user `n92mCjlWFQ`) | 💡 · 🔴 |
-| C2 | **IA (género/mood/instrumentos)** | **YAMNet TFLite** `org.tensorflow:tensorflow-lite-task-audio:0.4.4` + modelo `yamnet.tflite` (~4MB, 521 clases AudioSet). API `AudioClassifier.createFromFile` — **Java/Kotlin, sin NDK** | Etiquetar género/mood/instrumento con confianza; sugerir tags; filtrar ruido; **opt-in** (privacidad); modelo desde HuggingFace `litert-community/MediaPipe-AudioClassifier-YAMNet` | 💡 · 🔴 |
+| C1 | **Huella acústica** | **`fpcalc-android` (JitPack, `.so` arm64 precompilados, NO compila NDK)** → `FpCalc.fpCalc(["-length","16",path])` → lookup **AcoustID** (`api.acoustid.org/v2/lookup?client=APP&user=USER&fingerprint=...&meta=recordings`) → MBID | Cachear `acoustid/mbid/isrc` en Room (no repetir); estrategia "huella como último recurso" (AutomaTag); batch; credenciales AcoustID que carga el usuario en Preferencias → DJ IA (nunca hardcodeadas) | ✅ · 🔴 |
+| C2 | **IA (género/mood/instrumentos)** | **MediaPipe Tasks Audio** `com.google.mediapipe:tasks-audio:1.5.0` + YAMNet `yamnet.tflite` (~4 MB, 521 clases AudioSet). Modelo **descargable** (`AudioModelDownloader` → `filesDir/models/`, SHA-256 verificado; no va en el APK) | **Implementado**: `AudioTagService` + `YamnetLabelMap` + botón «Analizar audio con IA» en el editor y descarga en Ajustes → DJ IA; minSdk 28 (degrada con aviso en <28) | ✅ · 🔴 |
 | C3 | Reconocimiento del entorno | `AudioRecord` (mic) o `AudioPlaybackCapture` (API 29+) | Botón "reconocer" que graba ~10s; permiso `RECORD_AUDIO`; opt-in | 💡 · 🔴 |
-| C4 | Dedup por huella | Chromaprint (C1) + **distancia Hamming** entre fingerprints; AcoustID Recording ID | Cuarentena de duplicados (no borrar, Regla 9); informe de duplicados | 📐 · 🟡 |
-| C5 | Archivos sin metadata | Flujo C1→AcoustID→MB para "no match" | Cola de "sin identificar"; reintento con IA (C2) | 🚧 · 🟡 |
+| C4 | Dedup por huella | Chromaprint (C1) + **distancia Hamming** entre fingerprints (`FingerprintDecoder`, umbral 0.30) | **Implementado**: `DuplicateScanRepository` + `DuplicateScanActivity` (menú ⋮), cancelación cooperativa; nunca borra ni mueve (Regla 9) | ✅ · 🟡 |
+| C5 | Archivos sin metadata | Flujo C1→AcoustID→MB para "no match" | **Parcial**: aviso de «sin coincidencias» en el editor; falta la pantalla/cola de "sin identificar" y reintento con IA (C2) | 🚧 · 🟡 |
 | C6 | Artista erróneo | IA (C2) + MusicBrainz cross-check | Detectar discrepancia artista-tag vs artista-recording; sugerir corrección | 💡 · 🟡 |
 
 **Dependencias C (a agregar):**
-- `implementation("com.github.QuickLyric:fpcalc-android:1.0.1")` — JitPack **ya está en `settings.gradle.kts`**.
-- `implementation("org.tensorflow:tensorflow-lite-task-audio:0.4.4")` — Maven Central.
-- Modelo `yamnet.tflite` en `assets/` + `aaptOptions { noCompress("tflite") }`.
+- `implementation("com.github.QuickLyric:fpcalc-android:1.0.1")` — **integrado** (JitPack ya está en `settings.gradle.kts`).
+- `implementation("com.google.mediapipe:tasks-audio:1.5.0")` — **integrado** (reemplaza al obsoleto `tensorflow-lite-task-audio:0.4.4`, estancado desde jul-2023).
+- Modelo `yamnet.tflite` **descargable en runtime** (`AudioModelDownloader` → `filesDir/models/`, verificado SHA-256; NO va en assets del APK), con `androidResources { noCompress("tflite") }` por si se empaqueta.
 - ABI: filtrar a `arm64-v8a` (+`armeabi-v7a`) para no inflar el APK.
 
 ---
@@ -94,7 +94,7 @@
 | Top canciones | listens >30s, sin ponderar duración | `play_events` completed/ms_played ≥30s |
 | Top artistas | **streams ponderados** (primario > feat.) | ponderar por posición en artista |
 | Top álbumes | escuchó ≥70% de pistas + uniformidad | agrupar por album, % de pistas |
-| Top géneros | score por género (tags) |needs genre (hoy `play_events.genre=""`); usar C2 IA o MusicBrainz |
+| Top géneros | score por género (tags) | `play_events.genre` ya se guarda al abrir el evento (`PlayEventRecorder` + MediaMetadataRetriever; auditoría 21-dic); usar C2 IA o MusicBrainz como fallback |
 | Minutos | tiempo real (en minutos + días) | ya existe; mostrar también en días |
 | Rachas (streak) | días consecutivos | calcular de `started_at` |
 | Días notables | "Archive": día más escuchado, más descubrimiento | detectar picos por día |
@@ -104,8 +104,8 @@
 
 | ID | Función | Ruta viable | Mejoras | Estado · Esfuerzo |
 |---|---|---|---|---|
-| D2 | Wrapped completo | Room SQL sobre `play_events` + tarjetas Material3 | Sumar géneros, rachas, heatmap, novelty, álbumes (70%), minutos-en-días; **armonizar UI con tema RetroMusicPlayer** (no injertado) | 🚧 · 🟡 |
-| D5 | Exportar | `StatsCardExporter` (PNG) ya hecho | Sumar CSV/JSON; varias tarjetas (story vertical) | 🚧 · 🟢 |
+| D2 | Wrapped completo | Room SQL sobre `play_events` + tarjetas Material3 | **Implementado** (selector de período, tops, top géneros, transiciones); sumar rachas, heatmap, novelty, álbumes (70%), minutos-en-días; **armonizar UI con tema RetroMusicPlayer** (no injertado) | ✅ · 🟡 |
+| D5 | Exportar | `StatsCardExporter` (PNG) + `StatsDataExporter` (CSV/JSON) implementados | Varias tarjetas (story vertical) | ✅ · 🟢 |
 | D6 | Stats desde ListenBrainz | `api.listenbrainz.org/1/stats/user/{u}/artists?range=month` | Combinar local + LB si conecta cuenta | 💡 · 🟡 |
 
 **UI/estética (pediste armonizar):** usar los mismos `?attr/` y componentes que el resto de RetroMusicPlayer (MaterialCardView, colores del tema, `appthemehelper`). Evitar looks "pegados". Investigar patrones Spotify/Apple Music: tarjetas grandes, tipografía display, color por álbum, transiciones suaves.
@@ -117,10 +117,10 @@
 | ID | Función | Ruta viable | Mejoras | Estado · Esfuerzo |
 |---|---|---|---|---|
 | E1 | Pano Scrobbler | Broadcasts `com.android.music.*` (ya pasivos) | Verificar en dispositivo; agregar extras (albumArtist, trackNumber) | ✅/📐 · 🟢 |
-| E2 | Last.fm nativo | `auth.getMobileSession` + `track.scrobble` (api_sig MD5) | Requiere API key + login usuario; session en Keystore | 💡 · 🟡 |
-| E3 | ListenBrainz | `POST api.listenbrainz.org/1/submit-listens` (Token) | **Recomendado** (gratis, stats); token del usuario | 💡 · 🟡 |
-| E4 | Cola offline | Room + WorkManager + backoff | Regla 50%/4min; reintentos | 💡 · 🟡 |
-| E5 | Privacidad baúl | `ScrobbleRepository.shouldScrobble` (ya bloquea `in_vault`) | Cablear al scrobble real | 📐 · 🟢 |
+| E2 | Last.fm nativo | `auth.getMobileSession` + `track.scrobble` (api_sig MD5) | Requiere API key + login usuario; session en Keystore | ✅ · 🟢 |
+| E3 | ListenBrainz | `POST api.listenbrainz.org/1/submit-listens` (Token) | **Recomendado** (gratis, stats); token del usuario | ✅ · 🟢 |
+| E4 | Cola offline | JSON atómico en `filesDir` (tmp+rename), sin WorkManager; tope 500, 14 días, backoff 60 s→30 min | Implementado (`ScrobbleQueueRepository` + `ScrobbleDispatcher`) | ✅ · 🟢 |
+| E5 | Privacidad baúl | `ScrobbleDispatcher` consulta `shouldScrobble` antes de encolar | Opt-in reforzado en Ajustes → Scrobbling | ✅ · 🟢 |
 
 ---
 
@@ -128,10 +128,10 @@
 
 | ID | Función | Ruta viable | Mejoras | Estado · Esfuerzo |
 |---|---|---|---|---|
-| F1 | Importar | SAF + `VaultRepository.addToVault` (hecho) | Mover (no solo copar) con confirmación; progreso | 🚧 · 🟢 |
+| F1 | Importar | SAF + `VaultRepository.addToVault` (hecho; árbol + multi-archivo) | Mover (no solo copiar) con confirmación; progreso | ✅ · 🟢 |
 | F2 | Ocultar | `filesDir/vault` (hecho) | **Cifrado at-rest** Jetpack Security/Tink + Keystore (fase 2) | 🚧 · 🟡 |
-| F3 | **Reproducción privada** | Cablear `VaultDataSource`+`VaultPlaybackOrigin` a `MusicService`; cola desde `vault_items`; metadata genérica en notificación/MediaSession/lockscreen | No filtrar título/artista/portada real; widgets/recents limpios | 💡 · 🟡 |
-| F4 | Acceso oculto | 3 toques (modo privado stats) + long-press (baúl) (hecho) | — | 🚧 · 🟢 |
+| F3 | **Reproducción privada** | Implementado: `VaultSong` + `VaultPlaybackOrigin` + `Song.playbackUri()` en `RetroExoPlayer`/`CrossFadePlayer`/`MusicService`; cola desde `vault_items`; picker con reproducir todo/aleatorio | Falta metadata genérica en notificación/MediaSession/lockscreen (fase 2, con cifrado F2); widgets/recents limpios | ✅ · 🟡 |
+| F4 | Acceso oculto | 3 toques (modo privado stats) + long-press (baúl) (hecho) | — | ✅ · 🟢 |
 | F5 | Stats separadas | `includeVault` (hecho) | — | ✅ · 🟢 |
 | F6 | Backup/export | Export cifrado | Riesgo al desinstalar; documentar | 💡 · 🟡 |
 
@@ -154,19 +154,19 @@
 
 | ID | Función | Ruta viable (más eficiente) | Cómo exprimirla / completarla | Estado · Esfuerzo |
 |---|---|---|---|---|
-| DJ-A1 | Crossfade | C: `fadeOut`/`fadeIn` sobre Media3 existente (G1); A: doble instancia + rampa; B: `AudioProcessor` con *skip silence* | Adaptar por silencios; no tocar notificación/MediaSession; B evita segunda instancia | 💡 · 🟡/🔴 |
-| DJ-A2 | BPM / key / LUFS | C: tags ID3/Vorbis + energía por densidad/pico; B: ventana 30–45 s; A: DSP en background | Persistir en Room al escanear; muestrear para bibliotecas grandes | 💡 · 🟡 |
+| DJ-A1 | Crossfade | C: `fadeOut`/`fadeIn` sobre Media3 existente (G1); A: doble instancia + rampa; B: `AudioProcessor` con *skip silence* | Crossfade fijo ya existe (`CrossFadePlayer`); falta adaptar por silencios; no tocar notificación/MediaSession; B evita segunda instancia | 🚧 · 🟡/🔴 |
+| DJ-A2 | BPM / key / LUFS | C: tags ID3/Vorbis + energía por densidad/pico; B: ventana 30–45 s; A: DSP en background | Tabla `dj_audio_features` creada (migración 26→27, vacía); falta el cálculo y persistir al escanear; muestrear para bibliotecas grandes | 🚧 · 🟡 |
 | DJ-A3 | Álbumes continuos | Regla por `album`+`disc`: sin crossfade dentro del álbum | Añadir heurística para Live/DJ set/conceptual | 💡 · 🟢 |
 | DJ-A4 | Silencios e intro/outro | Umbrales fijos como default; marcadores en metadata, nunca borrar audio | A/B: umbrales configurables y marcadores editables | 💡 · 🟢 |
-| DJ-B1–B2 | Bloques + Smart Mixes | Bloques fijos y filtros duros (género/década/BPM/idioma/mood); B: scoring ponderado | Perfiles gym/madrugada/enfoque/fiesta; tolerar campos vacíos | 💡 · 🟡 |
-| DJ-B3–B4 | Similitud + anti-fatiga | B: scoring ponderado; C: aleatorio inteligente; anti-fatiga como filtro final | Coseno en Room solo con pack; no repetir artista/álbum seguido, balancear duración | 💡 · 🟡 |
-| DJ-B5–B6 | Controles en vivo + curaduría temporal | Cuatro botones deterministas; planificador de duración y momento del día | «45 min para correr» por acumulación; texto libre solo con LLM | 💡 · 🟢 |
-| DJ-C1 | Clasificador local | MediaPipe Tasks Audio + YAMNet (4,13 MB, log-mel interno) | No usar `tflite-task-audio:0.4.4` (jul-2023); minSdk 28 → degradar a heurística en <28; mood = beta | 💡 · 🔴 |
-| DJ-C2 | Versiones/duplicados | Regex Live/Acoustic/Remix + bitrate; reutilizar huella C1/C4 si ya está cableada | Cuarentena/informe, jamás borrado automático (Regla 9) | 💡 · 🟢 |
-| DJ-D1–D3 | Perfil + Radar + Rescate | Room sobre `play_events` (J1/J2), `StatsRepository` (J3); radar solo reporta | Skips con penalización suave; `in_vault` respetado; cola de rescate no bloquea | 💡 · 🟡 |
+| DJ-B1–B2 | Bloques + Smart Mixes | Bloques fijos y filtros duros (género/década/BPM/idioma/mood); B: scoring ponderado | Motor `DjIaEngine.buildMix`/`sessionTitle`; falta UI de sesiones; perfiles gym/madrugada/enfoque/fiesta; tolerar campos vacíos | 🚧 · 🟡 |
+| DJ-B3–B4 | Similitud + anti-fatiga | B: scoring ponderado; C: aleatorio inteligente; anti-fatiga como filtro final | Scoring básico por energía y regla anti-fatiga en `DjIaEngine.buildMix`; faltan vectores y UI; no repetir artista/álbum seguido, balancear duración | 🚧 · 🟡 |
+| DJ-B5–B6 | Controles en vivo + curaduría temporal | Cuatro botones deterministas; planificador de duración y momento del día | `DjIaEngine.applyLiveCommand` y `maxMinutes` en el motor; faltan botones UI y planificador por momento del día; texto libre solo con LLM | 🚧 · 🟢 |
+| DJ-C1 | Clasificador local | MediaPipe Tasks Audio + YAMNet (4,13 MB, log-mel interno) | **Implementado y cableado**: `AudioTagService` + `AudioModelDownloader` + botón «Analizar audio con IA» en el editor y descarga en Ajustes → DJ IA; minSdk 28 → degrada con aviso en <28; mood = beta | ✅ · 🔴 |
+| DJ-C2 | Versiones/duplicados | Regex Live/Acoustic/Remix + bitrate; reutilizar huella C1/C4 si ya está cableada | `DjIaEngine.detectVersion` + dedup C4 (`DuplicateScanRepository`); falta clustering de audio; cuarentena/informe, jamás borrado automático (Regla 9) | 🚧 · 🟢 |
+| DJ-D1–D3 | Perfil + Radar + Rescate | Room sobre `play_events` (J1/J2), `StatsRepository` (J3); radar solo reporta | Perfil: eventos y stats listos (`play_events` guarda género y duración; auditado 21-dic), faltan pesos aprendidos; radar y sesión de rescate no implementados; `in_vault` respetado | 🚧 · 🟡 |
 | DJ-D4 | Modo Cápsula | ZIP/JSON local con Antes vs Después, playlists DJ, reglas de renombrado, perfil | Reutilizar patrón de backup (A7/F6) sin nube | 💡 · 🟢 |
-| DJ-PACK | Gestor de Pack DJ-LLM | Descarga a `context.filesDir/models/` con progreso, tamaño + SHA-256 y borrado confirmado | Modelo **no quemado en APK**; conservar versión anterior hasta validar | 💡 · 🟡 |
-| DJ-LLM-A/B | LLM descargable | Qwen2.5-1.5B / Gemma 3 1B-it Q4_K_M (~1 GB) → 0.5B (~400 MB) → C | Carga *lazy*, liberar al terminar/segundo plano; JSON estricto en B | 💡 · 🔴 |
+| DJ-PACK | Gestor de Pack DJ-LLM | Descarga a `context.filesDir/models/` con progreso, tamaño + SHA-256 y borrado confirmado | **Implementado** (`LlmPackManager` + `DjIaSettingsFragment`); modelo **no quemado en APK**; conservar versión anterior hasta validar | ✅ · 🟡 |
+| DJ-LLM-A/B | LLM descargable | Qwen2.5-1.5B / Gemma 3 1B-it Q4_K_M (~1 GB) → 0.5B (~400 MB) → C | **Implementado** (`LlmDjAdapter` + `llama-android 0.1.1`, arm64-v8a, gate 2,5 GB, fallback 0.5B y C); modelos se descargan; carga *lazy*, JSON estricto en B; falta UI de curaduría | ✅ · 🔴 |
 | DJ-V-A–E / STT | Voz | E (silencio) + D (Nota del DJ) + A (stingers) primero; B solo si compila limpio; C desactivada con key del usuario | Regla estricta: 0 % robótica por defecto; push-to-talk o campo de texto, nunca escucha continua | 💡 · 🟡 |
 
 ### Hallazgos críticos para DJ IA

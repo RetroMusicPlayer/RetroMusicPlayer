@@ -1,6 +1,7 @@
 # DJ IA — plan de implementación (RetroMusicPlayer + TagFlow)
 
-**Fecha:** 21-dic-2026 · **Estado:** 📐 planeado (0 % implementado; inventario vivo en `FEATURE_INVENTORY.md` → «J. DJ IA»)
+**Fecha:** 21-dic-2026 · **Estado:** 🚧 base implementada (inventario vivo en `FEATURE_INVENTORY.md` → «J. DJ IA»)
+**Implementado 21-dic-2026:** motor determinista Plan C (`DjIaEngine`), adaptador LLM local Plan A/B (`LlmDjAdapter`), gestor del Pack descargable (`LlmPackManager` + Ajustes → DJ IA), clasificador YAMNet (`AudioTagService` + `AudioModelDownloader` con botón «Analizar audio con IA» en el editor), tabla Room `dj_audio_features` (migración 26→27). **Pendiente:** UI de sesiones/curaduría, controles en vivo, radar de salud, BPM/loudness (cálculo), voz/STT.
 **Rector:** `PROJECT_RULES.md` (Reglas 2, 5, 6, 7, 8, 9, 10 y 11). Este documento **no modifica** `PROJECT_RULES.md`, Gradle, Kotlin ni XML.
 **Ruta de implementación:** `docs/IMPLEMENTATION_MAP.md`. **Antecedentes:** `docs/PLAN_BC_FUNCIONES_DIFICILES.md` (investigación verificada 21-dic-2026).
 
@@ -130,7 +131,7 @@ Reglas del gestor: (a) comprobar espacio libre antes de empezar; (b) el pack par
 
 ## 2. Inventario DJ IA con planes A/B/C
 
-Estado de todas las subfunciones: 💡 planeado (la base reutilizable —Room `play_events`, `LyricsFragment`/`LrcView`, `TagWriter`, `StatsRepository`— ya existe y se indica en las notas del inventario).
+Los estados por ID (veredicto de la auditoría 21-dic-2026) están en `FEATURE_INVENTORY.md` → «J. DJ IA» y en `docs/AUDIT_FEATURES.md`. Hay base implementada y cableada: motor determinista `DjIaEngine`, pack LLM descargable + `LlmDjAdapter`, clasificador YAMNet con modelo descargable y tabla Room `dj_audio_features` (vacía). El resto sigue 💡/🚧. Las matrices A/B/C de abajo se conservan como diseño.
 
 ### 2.A Motor de audio y cabina (DJ-A1 … DJ-A4)
 

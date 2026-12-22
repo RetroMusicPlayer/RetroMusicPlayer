@@ -153,9 +153,9 @@ scrobbling —escribir lo que escuchaste— es gratis y es lo único que usa est
 
 Para que no los busques:
 
-- Editor de tags **por lotes** (varias canciones a la vez con preview y deshacer) — en camino.
-- **Duplicados** por huella acústica — en camino.
-- Estadísticas con **transiciones, géneros y emociones** — en camino.
+- Campos avanzados en el editor de tags: ReplayGain, BPM y comentario (el editor por lotes sí tiene preview y deshacer, y limpieza de títulos basura).
+- Deshacer en el editor de una sola canción (por ahora el deshacer está en el editor por lotes).
+- Letras sincronizadas en el frame ID3 **SYLT** embebido (sí funcionan los archivos `.lrc` y la letra con timestamps dentro del tag de letra).
 - Ecualizador interno (hoy delega en el panel del sistema).
-- Renombrado de archivos por patrón.
-- Cifrado del baúl en reposo.
+- Backup/exportación del baúl privado (si desinstalás la app, se pierde).
+- Cifrado del baúl en reposo (los archivos viven en la carpeta privada de la app, sin cifrar).
