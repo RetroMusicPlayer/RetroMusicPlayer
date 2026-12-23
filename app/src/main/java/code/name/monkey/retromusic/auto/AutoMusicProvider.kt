@@ -19,6 +19,7 @@ import android.os.Bundle
 import android.support.v4.media.MediaBrowserCompat
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.db.toSongs
+import code.name.monkey.retromusic.helper.FuzzySearchMatcher
 import code.name.monkey.retromusic.helper.SearchQueryHelper
 import code.name.monkey.retromusic.model.CategoryInfo
 import code.name.monkey.retromusic.model.Song
@@ -174,37 +175,61 @@ class AutoMusicProvider(
         }
 
         if (trimmedQuery.isNotEmpty()) {
+            val prepared = FuzzySearchMatcher.prepare(trimmedQuery)
+            val threshold = FuzzySearchMatcher.DEFAULT_THRESHOLD
+
             val artistsTitle = resources.getString(R.string.artists)
-            artistsRepository.artists(trimmedQuery).take(10).forEach { artist ->
-                mediaItems.add(
-                    AutoMediaItem.with(mContext)
-                        .asPlayable()
-                        .path(AutoMediaIDHelper.MEDIA_ID_MUSICS_BY_ARTIST, artist.id)
-                        .title(artist.name)
-                        .groupTitle(artistsTitle)
-                        .build()
-                )
-            }
+            artistsRepository.artists()
+                .mapNotNull { artist ->
+                    val score = FuzzySearchMatcher.scoreTextMatch(prepared, artist.name)
+                    if (score >= threshold) artist to score else null
+                }
+                .sortedByDescending { it.second }
+                .take(10)
+                .forEach { (artist, _) ->
+                    mediaItems.add(
+                        AutoMediaItem.with(mContext)
+                            .asPlayable()
+                            .path(AutoMediaIDHelper.MEDIA_ID_MUSICS_BY_ARTIST, artist.id)
+                            .title(artist.name)
+                            .groupTitle(artistsTitle)
+                            .build()
+                    )
+                }
 
             val albumsTitle = resources.getString(R.string.albums)
-            albumsRepository.albums(trimmedQuery).take(10).forEach { album ->
-                mediaItems.add(
-                    AutoMediaItem.with(mContext)
-                        .asPlayable()
-                        .path(AutoMediaIDHelper.MEDIA_ID_MUSICS_BY_ALBUM, album.id)
-                        .title(album.title)
-                        .subTitle(album.albumArtist ?: album.artistName)
-                        .icon(MusicUtil.getMediaStoreAlbumCoverUri(album.id))
-                        .groupTitle(albumsTitle)
-                        .build()
-                )
-            }
+            albumsRepository.albums()
+                .mapNotNull { album ->
+                    val score = FuzzySearchMatcher.scoreTextMatch(prepared, album.title)
+                    if (score >= threshold) album to score else null
+                }
+                .sortedByDescending { it.second }
+                .take(10)
+                .forEach { (album, _) ->
+                    mediaItems.add(
+                        AutoMediaItem.with(mContext)
+                            .asPlayable()
+                            .path(AutoMediaIDHelper.MEDIA_ID_MUSICS_BY_ALBUM, album.id)
+                            .title(album.title)
+                            .subTitle(album.albumArtist ?: album.artistName)
+                            .icon(MusicUtil.getMediaStoreAlbumCoverUri(album.id))
+                            .groupTitle(albumsTitle)
+                            .build()
+                    )
+                }
 
             val playlistsTitle = resources.getString(R.string.playlists)
             repository.fetchPlaylistWithSongs()
-                .filter { it.playlistEntity.playlistName.contains(trimmedQuery, ignoreCase = true) }
+                .mapNotNull { playlist ->
+                    val score = FuzzySearchMatcher.scoreTextMatch(
+                        prepared,
+                        playlist.playlistEntity.playlistName
+                    )
+                    if (score >= threshold) playlist to score else null
+                }
+                .sortedByDescending { it.second }
                 .take(10)
-                .forEach { playlist ->
+                .forEach { (playlist, _) ->
                     mediaItems.add(
                         AutoMediaItem.with(mContext)
                             .asPlayable()
@@ -227,9 +252,13 @@ class AutoMusicProvider(
 
             val genresTitle = resources.getString(R.string.genres)
             genresRepository.genres()
-                .filter { it.name.contains(trimmedQuery, ignoreCase = true) }
+                .mapNotNull { genre ->
+                    val score = FuzzySearchMatcher.scoreTextMatch(prepared, genre.name)
+                    if (score >= threshold) genre to score else null
+                }
+                .sortedByDescending { it.second }
                 .take(10)
-                .forEach { genre ->
+                .forEach { (genre, _) ->
                     mediaItems.add(
                         AutoMediaItem.with(mContext)
                             .asPlayable()

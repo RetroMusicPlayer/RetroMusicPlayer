@@ -40,9 +40,6 @@ object SearchQueryHelper : KoinComponent {
     private val playlistRepository by inject<PlaylistRepository>()
     private val repository by inject<Repository>()
 
-    private val connectorWords = setOf("von", "by", "from", "feat", "ft", "und", "and", "the")
-    private val tokenSplitRegex = Regex("[^\\p{L}\\p{Nd}]+")
-
     var songs = ArrayList<Song>()
 
     @JvmStatic
@@ -50,6 +47,7 @@ object SearchQueryHelper : KoinComponent {
         getSongs(extras?.getString(SearchManager.QUERY), extras)
     }
 
+    @Suppress("DEPRECATION")
     suspend fun getSongs(query: String?, extras: Bundle?): List<Song> {
         val rawQuery = query?.trim()?.takeIf { it.isNotEmpty() }
             ?: extras?.getString(SearchManager.QUERY)?.trim()?.takeIf { it.isNotEmpty() }
@@ -70,7 +68,7 @@ object SearchQueryHelper : KoinComponent {
             return songRepository.songs()
         }
 
-        // 1. Focused lookups
+        // 1. Focused lookups with partial + fuzzy matching
         val focusedResult = when {
             mediaFocus == MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE || playlistName != null -> {
                 findPlaylistSongs((playlistName ?: rawQuery).orEmpty(), repository.fetchPlaylistWithSongs())
@@ -101,186 +99,275 @@ object SearchQueryHelper : KoinComponent {
             return focusedResult
         }
 
-        // 2. Unstructured / fallback search
-        if (rawQuery == null) return emptyList()
+        // 2. Unstructured / fallback search across songs, playlists, artists, albums, and genres
+        val fallbackQuery = rawQuery
+            ?: listOfNotNull(titleName, artistName, albumName, playlistName, genreName)
+                .joinToString(" ")
+                .takeIf { it.isNotBlank() }
+            ?: return emptyList()
+
+        val prepared = FuzzySearchMatcher.prepare(fallbackQuery)
+        if (prepared.isEmpty) return emptyList()
 
         val allSongs = songRepository.songs()
         val roomPlaylists = repository.fetchPlaylistWithSongs()
 
-        // 2.1 Exact song title
-        val exactTitleMatches = allSongs.filter { it.title.equals(rawQuery, ignoreCase = true) }
-        if (exactTitleMatches.isNotEmpty()) {
-            val contextPool = allSongs.filter { it.artistId == exactTitleMatches.first().artistId }
-            return buildQueueAroundMatches(exactTitleMatches, contextPool)
+        val bestSongMatch = findBestSongMatch(prepared, allSongs)
+        // Fast-path: near-exact song title match wins immediately
+        if (bestSongMatch != null && bestSongMatch.score >= 0.96) {
+            return bestSongMatch.songs
         }
 
-        // 2.2 Exact Room playlist name (or localized Favorites)
-        val exactPlaylistMatches = findPlaylistSongs(rawQuery, roomPlaylists, exactOnly = true)
-        if (exactPlaylistMatches.isNotEmpty()) {
-            return exactPlaylistMatches
-        }
+        val bestPlaylistMatch = findBestPlaylistMatch(prepared, roomPlaylists)
+        val bestArtistMatch = findBestArtistMatchFromSongs(prepared, allSongs)
+        val bestAlbumMatch = findBestAlbumMatchFromSongs(prepared, allSongs)
+        val bestGenreMatch = findBestGenreMatch(prepared)
 
-        // 2.3 Exact artist / albumArtist
-        val exactArtistMatches = allSongs.filter {
-            it.artistName.equals(rawQuery, ignoreCase = true) ||
-                it.albumArtist.equals(rawQuery, ignoreCase = true)
-        }
-        if (exactArtistMatches.isNotEmpty()) {
-            return exactArtistMatches
-        }
+        val candidates = listOfNotNull(
+            bestSongMatch?.let { ScoredCategory(it.score, priority = 5, songs = it.songs) },
+            bestPlaylistMatch?.let { ScoredCategory(it.score, priority = 4, songs = it.songs) },
+            bestArtistMatch?.let { ScoredCategory(it.score, priority = 3, songs = it.songs) },
+            bestAlbumMatch?.let { ScoredCategory(it.score, priority = 2, songs = it.songs) },
+            bestGenreMatch?.let { ScoredCategory(it.score, priority = 1, songs = it.songs) }
+        )
 
-        // 2.4 Exact album
-        val exactAlbumMatches = allSongs
-            .filter { it.albumName.equals(rawQuery, ignoreCase = true) }
-            .sortedBy { it.trackNumber }
-        if (exactAlbumMatches.isNotEmpty()) {
-            return exactAlbumMatches
-        }
-
-        // 2.5 Exact genre
-        val exactGenre = genreRepository.genres().firstOrNull { it.name.equals(rawQuery, ignoreCase = true) }
-        if (exactGenre != null) {
-            val genreSongs = genreRepository.songs(exactGenre.id)
-            if (genreSongs.isNotEmpty()) return genreSongs
-        }
-
-        // 2.6 Partial song title
-        val partialTitleMatches = allSongs
-            .filter { it.title.contains(rawQuery, ignoreCase = true) }
-            .sortedByDescending { it.title.startsWith(rawQuery, ignoreCase = true) }
-        if (partialTitleMatches.isNotEmpty()) {
-            val contextPool = if (partialTitleMatches.size <= 3) {
-                allSongs.filter { it.artistId == partialTitleMatches.first().artistId }
-            } else {
-                emptyList()
+        val winner = candidates
+            .filter { it.score >= FuzzySearchMatcher.DEFAULT_THRESHOLD }
+            .maxWithOrNull { a, b ->
+                val diff = a.score - b.score
+                when {
+                    diff > 0.03 -> 1
+                    diff < -0.03 -> -1
+                    else -> a.priority.compareTo(b.priority)
+                }
             }
-            return buildQueueAroundMatches(partialTitleMatches, contextPool)
+
+        return winner?.songs ?: emptyList()
+    }
+
+    private data class ScoredSongs(val score: Double, val songs: List<Song>)
+    private data class ScoredCategory(val score: Double, val priority: Int, val songs: List<Song>)
+
+    private fun findBestSongMatch(
+        prepared: FuzzySearchMatcher.PreparedQuery,
+        allSongs: List<Song>
+    ): ScoredSongs? {
+        val scored = allSongs.mapNotNull { song ->
+            val score = FuzzySearchMatcher.scoreSongAcrossFields(
+                query = prepared,
+                title = song.title,
+                artist = song.artistName,
+                albumArtist = song.albumArtist,
+                album = song.albumName
+            )
+            if (score >= FuzzySearchMatcher.DEFAULT_THRESHOLD) song to score else null
+        }.sortedByDescending { it.second }
+
+        if (scored.isEmpty()) return null
+
+        val topScore = scored.first().second
+        // Keep the top hit and any very closely tied matches, followed by related songs by the artist
+        val closeMatches = scored
+            .takeWhile { it.second >= topScore - 0.05 }
+            .take(15)
+            .map { it.first }
+        val first = closeMatches.first()
+        val contextPool = allSongs.filter { it.artistId == first.artistId }
+        return ScoredSongs(topScore, buildQueueAroundMatches(closeMatches, contextPool))
+    }
+
+    private suspend fun findBestPlaylistMatch(
+        prepared: FuzzySearchMatcher.PreparedQuery,
+        roomPlaylists: List<PlaylistWithSongs>
+    ): ScoredSongs? {
+        var bestScore = 0.0
+        var bestSongs: List<Song> = emptyList()
+
+        val localizedFavorites = App.getContext().getString(R.string.favorites)
+        val favoriteAliases = listOf(
+            "favorites",
+            "favourites",
+            "favoriten",
+            "lieblingslieder",
+            "lieblingssongs",
+            localizedFavorites
+        )
+        val favScore = favoriteAliases.maxOf { alias ->
+            FuzzySearchMatcher.scoreTextMatch(prepared, alias)
+        }
+        if (favScore >= 0.80) {
+            val favSongs = repository.favoritePlaylistSongs().toSongs()
+            if (favSongs.isNotEmpty()) {
+                bestScore = favScore
+                bestSongs = favSongs
+            }
         }
 
-        // 2.7 Partial Room playlist name
-        val partialPlaylistMatches = findPlaylistSongs(rawQuery, roomPlaylists, exactOnly = false)
-        if (partialPlaylistMatches.isNotEmpty()) {
-            return partialPlaylistMatches
+        for (playlist in roomPlaylists) {
+            if (playlist.songs.isEmpty()) continue
+            val score = FuzzySearchMatcher.scoreTextMatch(prepared, playlist.playlistEntity.playlistName)
+            if (score > bestScore && score >= FuzzySearchMatcher.DEFAULT_THRESHOLD) {
+                bestScore = score
+                bestSongs = playlist.songs.toSongs()
+            }
         }
 
-        // 2.8 Partial artist / albumArtist
-        val partialArtistMatches = allSongs.filter {
-            it.artistName.contains(rawQuery, ignoreCase = true) ||
-                it.albumArtist?.contains(rawQuery, ignoreCase = true) == true
-        }
-        if (partialArtistMatches.isNotEmpty()) {
-            return partialArtistMatches
-        }
-
-        // 2.9 Partial album
-        val partialAlbumMatches = allSongs
-            .filter { it.albumName.contains(rawQuery, ignoreCase = true) }
-            .sortedWith(compareBy({ it.albumName.lowercase() }, { it.trackNumber }))
-        if (partialAlbumMatches.isNotEmpty()) {
-            return partialAlbumMatches
+        if (bestSongs.isEmpty()) {
+            val legacyMatch = playlistRepository.playlists()
+                .map { it to FuzzySearchMatcher.scoreTextMatch(prepared, it.name) }
+                .filter { it.second >= FuzzySearchMatcher.DEFAULT_THRESHOLD }
+                .maxByOrNull { it.second }
+            if (legacyMatch != null) {
+                val legacySongs = legacyMatch.first.getSongs()
+                if (legacySongs.isNotEmpty()) {
+                    bestScore = legacyMatch.second
+                    bestSongs = legacySongs
+                }
+            }
         }
 
-        // 2.10 Partial genre
-        val partialGenreSongs = findGenreSongs(rawQuery)
-        if (partialGenreSongs.isNotEmpty()) {
-            return partialGenreSongs
+        return if (bestSongs.isNotEmpty()) ScoredSongs(bestScore, bestSongs) else null
+    }
+
+    private fun findBestArtistMatchFromSongs(
+        prepared: FuzzySearchMatcher.PreparedQuery,
+        allSongs: List<Song>
+    ): ScoredSongs? {
+        val byArtistName = LinkedHashMap<String, MutableList<Song>>()
+        for (song in allSongs) {
+            if (song.artistName.isNotBlank()) {
+                byArtistName.getOrPut(song.artistName) { ArrayList() }.add(song)
+            }
+            val albumArtist = song.albumArtist
+            if (!albumArtist.isNullOrBlank() && !albumArtist.equals(song.artistName, ignoreCase = true)) {
+                byArtistName.getOrPut(albumArtist) { ArrayList() }.add(song)
+            }
         }
 
-        // 2.11 Multi-word token match (e.g. "Numb Linkin Park", "Numb von Linkin Park")
-        return findByTokens(rawQuery, allSongs)
+        val scoredArtists = byArtistName.entries.mapNotNull { (name, songs) ->
+            val score = FuzzySearchMatcher.scoreTextMatch(prepared, name)
+            if (score >= FuzzySearchMatcher.DEFAULT_THRESHOLD) Triple(name, score, songs) else null
+        }.sortedByDescending { it.second }
+
+        if (scoredArtists.isEmpty()) return null
+        val topScore = scoredArtists.first().second
+        val combined = LinkedHashMap<Long, Song>()
+        scoredArtists
+            .takeWhile { it.second >= topScore - 0.06 }
+            .forEach { (_, _, artistSongs) ->
+                artistSongs.forEach { combined.putIfAbsent(it.id, it) }
+            }
+        return ScoredSongs(topScore, combined.values.toList())
+    }
+
+    private fun findBestAlbumMatchFromSongs(
+        prepared: FuzzySearchMatcher.PreparedQuery,
+        allSongs: List<Song>
+    ): ScoredSongs? {
+        val byAlbumId = allSongs.groupBy { it.albumId }
+        val scoredAlbums = byAlbumId.values.mapNotNull { albumSongs ->
+            val albumName = albumSongs.firstOrNull()?.albumName ?: return@mapNotNull null
+            val score = FuzzySearchMatcher.scoreTextMatch(prepared, albumName)
+            if (score >= FuzzySearchMatcher.DEFAULT_THRESHOLD) {
+                score to albumSongs.sortedBy { it.trackNumber }
+            } else {
+                null
+            }
+        }.sortedByDescending { it.first }
+
+        if (scoredAlbums.isEmpty()) return null
+        val topScore = scoredAlbums.first().first
+        val combined = LinkedHashMap<Long, Song>()
+        scoredAlbums
+            .takeWhile { it.first >= topScore - 0.05 }
+            .forEach { (_, albumSongs) ->
+                albumSongs.forEach { combined.putIfAbsent(it.id, it) }
+            }
+        return ScoredSongs(topScore, combined.values.toList())
+    }
+
+    private fun findBestGenreMatch(prepared: FuzzySearchMatcher.PreparedQuery): ScoredSongs? {
+        val bestGenre = genreRepository.genres()
+            .map { it to FuzzySearchMatcher.scoreTextMatch(prepared, it.name) }
+            .filter { it.second >= 0.65 }
+            .maxByOrNull { it.second }
+            ?: return null
+        val genreSongs = genreRepository.songs(bestGenre.first.id)
+        return if (genreSongs.isNotEmpty()) ScoredSongs(bestGenre.second, genreSongs) else null
     }
 
     private suspend fun findPlaylistSongs(
         target: String,
-        roomPlaylists: List<PlaylistWithSongs>,
-        exactOnly: Boolean = false
+        roomPlaylists: List<PlaylistWithSongs>
     ): List<Song> {
         if (target.isBlank()) return emptyList()
-        val normalizedTarget = target.trim().lowercase()
-        val localizedFavorites = App.getContext().getString(R.string.favorites).lowercase()
-        if (normalizedTarget == "favorites" ||
-            normalizedTarget == "favourites" ||
-            normalizedTarget == "favoriten" ||
-            normalizedTarget == localizedFavorites
-        ) {
-            val favSongs = repository.favoritePlaylistSongs().toSongs()
-            if (favSongs.isNotEmpty()) return favSongs
-        }
-
-        val exactRoom = roomPlaylists.firstOrNull {
-            it.playlistEntity.playlistName.equals(target, ignoreCase = true)
-        }
-        if (exactRoom != null && exactRoom.songs.isNotEmpty()) {
-            return exactRoom.songs.toSongs()
-        }
-
-        if (!exactOnly) {
-            val partialRoom = roomPlaylists
-                .filter { it.playlistEntity.playlistName.contains(target, ignoreCase = true) }
-                .sortedByDescending { it.playlistEntity.playlistName.startsWith(target, ignoreCase = true) }
-                .firstOrNull { it.songs.isNotEmpty() }
-            if (partialRoom != null) {
-                return partialRoom.songs.toSongs()
-            }
-
-            val legacyMatch = playlistRepository.playlists().firstOrNull {
-                it.name.equals(target, ignoreCase = true) ||
-                    it.name.contains(target, ignoreCase = true)
-            }
-            if (legacyMatch != null) {
-                val legacySongs = legacyMatch.getSongs()
-                if (legacySongs.isNotEmpty()) return legacySongs
-            }
-        }
-        return emptyList()
+        val prepared = FuzzySearchMatcher.prepare(target)
+        return findBestPlaylistMatch(prepared, roomPlaylists)?.songs ?: emptyList()
     }
 
     private fun findArtistSongs(target: String): List<Song> {
         if (target.isBlank()) return emptyList()
+        val prepared = FuzzySearchMatcher.prepare(target)
+        if (prepared.isEmpty) return emptyList()
+
+        val allArtists = (artistRepository.artists() + artistRepository.albumArtists())
+        val scored = allArtists.mapNotNull { artist ->
+            val score = FuzzySearchMatcher.scoreTextMatch(prepared, artist.name)
+            if (score >= FuzzySearchMatcher.DEFAULT_THRESHOLD) artist to score else null
+        }.sortedByDescending { it.second }
+
+        if (scored.isEmpty()) return emptyList()
+        val topScore = scored.first().second
         val combined = LinkedHashMap<Long, Song>()
-        val candidates = (artistRepository.artists(target) + artistRepository.albumArtists(target))
-            .sortedByDescending { it.name.equals(target, ignoreCase = true) }
-        candidates.forEach { artist ->
-            artist.songs.forEach { song ->
-                combined.putIfAbsent(song.id, song)
+        scored
+            .takeWhile { it.second >= topScore - 0.06 }
+            .forEach { (artist, _) ->
+                artist.songs.forEach { combined.putIfAbsent(it.id, it) }
             }
-        }
         return combined.values.toList()
     }
 
     private fun findAlbumSongs(target: String, artistName: String?): List<Song> {
         if (target.isBlank()) return emptyList()
-        var albums = albumRepository.albums(target)
-        if (albums.isEmpty()) return emptyList()
+        val preparedAlbum = FuzzySearchMatcher.prepare(target)
+        if (preparedAlbum.isEmpty) return emptyList()
+        val preparedArtist = artistName?.let { FuzzySearchMatcher.prepare(it) }?.takeUnless { it.isEmpty }
 
-        if (!artistName.isNullOrBlank()) {
-            val filteredByArtist = albums.filter { album ->
-                album.artistName.contains(artistName, ignoreCase = true) ||
-                    album.albumArtist?.contains(artistName, ignoreCase = true) == true
-            }
-            if (filteredByArtist.isNotEmpty()) {
-                albums = filteredByArtist
-            }
-        }
+        val scored = albumRepository.albums().mapNotNull { album ->
+            val albumScore = FuzzySearchMatcher.scoreTextMatch(preparedAlbum, album.title)
+            if (albumScore < FuzzySearchMatcher.DEFAULT_THRESHOLD) return@mapNotNull null
 
-        val sorted = albums.sortedByDescending { it.title.equals(target, ignoreCase = true) }
-        val exactAlbums = sorted.filter { it.title.equals(target, ignoreCase = true) }
-        val targetAlbums = exactAlbums.ifEmpty { sorted }
+            val totalScore = if (preparedArtist != null) {
+                val artistScore = maxOf(
+                    FuzzySearchMatcher.scoreTextMatch(preparedArtist, album.artistName),
+                    FuzzySearchMatcher.scoreTextMatch(preparedArtist, album.albumArtist.orEmpty())
+                )
+                if (artistScore >= FuzzySearchMatcher.DEFAULT_THRESHOLD) {
+                    albumScore * 0.70 + artistScore * 0.30 + 0.05
+                } else {
+                    albumScore * 0.80
+                }
+            } else {
+                albumScore
+            }
+            album to totalScore
+        }.sortedByDescending { it.second }
+
+        if (scored.isEmpty()) return emptyList()
+        val topScore = scored.first().second
         val combined = LinkedHashMap<Long, Song>()
-        targetAlbums.forEach { album ->
-            albumRepository.album(album.id).songs.forEach { song ->
-                combined.putIfAbsent(song.id, song)
+        scored
+            .takeWhile { it.second >= topScore - 0.05 }
+            .forEach { (album, _) ->
+                albumRepository.album(album.id).songs.forEach { combined.putIfAbsent(it.id, it) }
             }
-        }
         return combined.values.toList()
     }
 
     private fun findGenreSongs(target: String): List<Song> {
         if (target.isBlank()) return emptyList()
-        val genres = genreRepository.genres()
-        val match = genres.firstOrNull { it.name.equals(target, ignoreCase = true) }
-            ?: genres.firstOrNull { it.name.contains(target, ignoreCase = true) }
-        return match?.let { genreRepository.songs(it.id) } ?: emptyList()
+        val prepared = FuzzySearchMatcher.prepare(target)
+        return findBestGenreMatch(prepared)?.songs ?: emptyList()
     }
 
     private fun findByStructuredFields(
@@ -289,100 +376,74 @@ object SearchQueryHelper : KoinComponent {
         albumName: String?
     ): List<Song> {
         val allSongs = songRepository.songs()
-        val exactMatches = allSongs.filter { song ->
-            (titleName == null || song.title.equals(titleName, ignoreCase = true)) &&
-                (artistName == null ||
-                    song.artistName.equals(artistName, ignoreCase = true) ||
-                    song.albumArtist.equals(artistName, ignoreCase = true)) &&
-                (albumName == null || song.albumName.equals(albumName, ignoreCase = true))
-        }
-        val matches = exactMatches.ifEmpty {
-            allSongs.filter { song ->
-                (titleName == null || song.title.contains(titleName, ignoreCase = true)) &&
-                    (artistName == null ||
-                        song.artistName.contains(artistName, ignoreCase = true) ||
-                        song.albumArtist?.contains(artistName, ignoreCase = true) == true) &&
-                    (albumName == null || song.albumName.contains(albumName, ignoreCase = true))
-            }
-        }
-        if (matches.isEmpty()) return emptyList()
+        val preparedTitle = titleName?.let { FuzzySearchMatcher.prepare(it) }?.takeUnless { it.isEmpty }
+        val preparedArtist = artistName?.let { FuzzySearchMatcher.prepare(it) }?.takeUnless { it.isEmpty }
+        val preparedAlbum = albumName?.let { FuzzySearchMatcher.prepare(it) }?.takeUnless { it.isEmpty }
 
-        val first = matches.first()
-        val contextPool = when {
-            albumName != null -> allSongs.filter { it.albumId == first.albumId }.sortedBy { it.trackNumber }
-            else -> allSongs.filter { it.artistId == first.artistId }
-        }
-        return buildQueueAroundMatches(matches, contextPool)
-    }
-
-    private fun findByTokens(rawQuery: String, allSongs: List<Song>): List<Song> {
-        val rawTokens = rawQuery.lowercase()
-            .split(tokenSplitRegex)
-            .filter { it.isNotBlank() }
-        if (rawTokens.isEmpty()) return emptyList()
-
-        val stripped = rawTokens.filterNot { it in connectorWords }
-        val tokens = if (stripped.size >= 2) stripped else rawTokens
-
-        fun scoreSong(song: Song): Triple<Int, Int, Boolean> {
-            val title = song.title.lowercase()
-            val artist = song.artistName.lowercase()
-            val albumArtist = song.albumArtist.orEmpty().lowercase()
-            val album = song.albumName.lowercase()
-            var matchedTokens = 0
-            var score = 0
-            var matchedTitle = false
-            var matchedArtist = false
-            for (token in tokens) {
-                val inTitle = title.contains(token)
-                val inArtist = artist.contains(token) || albumArtist.contains(token)
-                val inAlbum = album.contains(token)
-                if (inTitle || inArtist || inAlbum) {
-                    matchedTokens++
-                    if (inTitle) {
-                        score += 3
-                        matchedTitle = true
-                    }
-                    if (inArtist) {
-                        score += 2
-                        matchedArtist = true
-                    }
-                    if (inAlbum) {
-                        score += 1
-                    }
-                }
-            }
-            return Triple(matchedTokens, score, matchedTitle && matchedArtist)
+        if (preparedTitle == null && preparedArtist == null && preparedAlbum == null) {
+            return emptyList()
         }
 
         val scored = allSongs.mapNotNull { song ->
-            val (matchedCount, score, _) = scoreSong(song)
-            if (matchedCount == tokens.size && score > 0) {
-                song to score
-            } else {
-                null
-            }
-        }
-        if (scored.isNotEmpty()) {
-            val sorted = scored.sortedByDescending { it.second }.map { it.first }
-            return buildQueueAroundMatches(sorted, allSongs.filter { it.artistId == sorted.first().artistId })
-        }
+            var weightedSum = 0.0
+            var weightTotal = 0.0
 
-        if (tokens.size >= 3) {
-            val relaxed = allSongs.mapNotNull { song ->
-                val (matchedCount, score, titleAndArtist) = scoreSong(song)
-                if (matchedCount >= tokens.size - 1 && titleAndArtist) {
-                    song to score
-                } else {
-                    null
+            if (preparedTitle != null) {
+                val titleScore = FuzzySearchMatcher.scoreTextMatch(preparedTitle, song.title)
+                if (titleScore < FuzzySearchMatcher.DEFAULT_THRESHOLD) return@mapNotNull null
+                weightedSum += titleScore * 0.55
+                weightTotal += 0.55
+            }
+
+            if (preparedArtist != null) {
+                val artistScore = maxOf(
+                    FuzzySearchMatcher.scoreTextMatch(preparedArtist, song.artistName),
+                    FuzzySearchMatcher.scoreTextMatch(preparedArtist, song.albumArtist.orEmpty())
+                )
+                if (artistScore < FuzzySearchMatcher.DEFAULT_THRESHOLD) return@mapNotNull null
+                weightedSum += artistScore * 0.30
+                weightTotal += 0.30
+            }
+
+            if (preparedAlbum != null) {
+                val albumScore = FuzzySearchMatcher.scoreTextMatch(preparedAlbum, song.albumName)
+                if (albumScore < FuzzySearchMatcher.DEFAULT_THRESHOLD) return@mapNotNull null
+                weightedSum += albumScore * 0.15
+                weightTotal += 0.15
+            }
+
+            song to (weightedSum / weightTotal)
+        }.sortedByDescending { it.second }
+
+        if (scored.isEmpty()) {
+            // If Gemini put extra words in artist/album that don't match local ID3 tags,
+            // fall back to matching the requested title alone with high confidence.
+            if (preparedTitle != null && (preparedArtist != null || preparedAlbum != null)) {
+                val titleOnly = allSongs.mapNotNull { song ->
+                    val score = FuzzySearchMatcher.scoreTextMatch(preparedTitle, song.title)
+                    if (score >= 0.72) song to score else null
+                }.sortedByDescending { it.second }
+                if (titleOnly.isNotEmpty()) {
+                    val topScore = titleOnly.first().second
+                    val matches = titleOnly.takeWhile { it.second >= topScore - 0.05 }.take(15).map { it.first }
+                    val first = matches.first()
+                    return buildQueueAroundMatches(matches, allSongs.filter { it.artistId == first.artistId })
                 }
-            }.sortedByDescending { it.second }.map { it.first }
-            if (relaxed.isNotEmpty()) {
-                return buildQueueAroundMatches(relaxed, allSongs.filter { it.artistId == relaxed.first().artistId })
             }
+            return emptyList()
         }
 
-        return emptyList()
+        val topScore = scored.first().second
+        val matches = scored
+            .takeWhile { it.second >= topScore - 0.05 }
+            .take(15)
+            .map { it.first }
+        val first = matches.first()
+        val contextPool = when {
+            preparedAlbum != null -> allSongs.filter { it.albumId == first.albumId }.sortedBy { it.trackNumber }
+            else -> allSongs.filter { it.artistId == first.artistId }
+        }
+        return buildQueueAroundMatches(matches, contextPool)
     }
 
     private fun buildQueueAroundMatches(
