@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.activities
 
+import android.app.SearchManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -25,7 +26,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.base.AbsCastActivity
 import code.name.monkey.retromusic.extensions.*
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
-import code.name.monkey.retromusic.helper.SearchQueryHelper.getSongs
+import code.name.monkey.retromusic.helper.SearchQueryHelper
 import code.name.monkey.retromusic.interfaces.IScrollHelper
 import code.name.monkey.retromusic.model.CategoryInfo
 import code.name.monkey.retromusic.model.Song
@@ -119,12 +120,16 @@ class MainActivity : AbsCastActivity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        setIntent(intent)
         val expand = intent?.extra<Boolean>(EXPAND_PANEL)?.value ?: false
         if (expand && PreferenceUtil.isExpandPanel) {
             fromNotification = true
             slidingPanel.bringToFront()
             expandPanel()
             intent?.removeExtra(EXPAND_PANEL)
+        }
+        if (intent != null && MusicPlayerRemote.isServiceConnected) {
+            handlePlaybackIntent(intent)
         }
     }
 
@@ -143,11 +148,16 @@ class MainActivity : AbsCastActivity() {
             if (intent.action != null &&
                 intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH
             ) {
-                val songs: List<Song> = getSongs(intent.extras!!)
-                if (MusicPlayerRemote.shuffleMode == MusicService.SHUFFLE_MODE_SHUFFLE) {
-                    MusicPlayerRemote.openAndShuffleQueue(songs, true)
-                } else {
-                    MusicPlayerRemote.openQueue(songs, 0, true)
+                val songs: List<Song> = SearchQueryHelper.getSongs(
+                    intent.getStringExtra(SearchManager.QUERY),
+                    intent.extras
+                )
+                if (songs.isNotEmpty()) {
+                    if (MusicPlayerRemote.shuffleMode == MusicService.SHUFFLE_MODE_SHUFFLE) {
+                        MusicPlayerRemote.openAndShuffleQueue(songs, true)
+                    } else {
+                        MusicPlayerRemote.openQueue(songs, 0, true)
+                    }
                 }
                 handled = true
             }

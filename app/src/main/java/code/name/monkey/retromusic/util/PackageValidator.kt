@@ -99,17 +99,17 @@ class PackageValidator(
 
         // Build the caller info for the rest of the checks here.
         val callerPackageInfo = buildCallerInfo(callingPackage)
-                ?: throw IllegalStateException("Caller wasn't found in the system?")
+                ?: return false
 
         // Verify that things aren't ... broken. (This test should always pass.)
         if (callerPackageInfo.uid != callingUid) {
-            throw IllegalStateException("Caller's package UID doesn't match caller's actual UID?")
+            return false
         }
 
         val callerSignature = callerPackageInfo.signature
-        val isPackageInWhitelist = certificateWhitelist[callingPackage]?.signatures?.first {
+        val isPackageInWhitelist = certificateWhitelist[callingPackage]?.signatures?.any {
             it.signature == callerSignature
-        } != null
+        } == true
 
         val isCallerKnown = when {
             // If it's our own app making the call, allow it.
