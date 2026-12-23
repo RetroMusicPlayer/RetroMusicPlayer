@@ -21,6 +21,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.db.toSongs
 import code.name.monkey.retromusic.helper.FuzzySearchMatcher
 import code.name.monkey.retromusic.helper.SearchQueryHelper
+import code.name.monkey.retromusic.helper.VoiceSearchLocales
 import code.name.monkey.retromusic.model.CategoryInfo
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.*
@@ -175,7 +176,8 @@ class AutoMusicProvider(
         }
 
         if (trimmedQuery.isNotEmpty()) {
-            val prepared = FuzzySearchMatcher.prepare(trimmedQuery)
+            val rules = VoiceSearchLocales.rulesFor(mContext)
+            val prepared = FuzzySearchMatcher.prepare(trimmedQuery, rules)
             val threshold = FuzzySearchMatcher.DEFAULT_THRESHOLD
 
             val artistsTitle = resources.getString(R.string.artists)

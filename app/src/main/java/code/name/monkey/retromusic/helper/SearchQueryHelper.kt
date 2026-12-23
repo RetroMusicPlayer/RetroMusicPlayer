@@ -15,10 +15,9 @@
 package code.name.monkey.retromusic.helper
 
 import android.app.SearchManager
+import android.content.Context
 import android.os.Bundle
 import android.provider.MediaStore
-import code.name.monkey.retromusic.App
-import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.db.PlaylistWithSongs
 import code.name.monkey.retromusic.db.toSongs
 import code.name.monkey.retromusic.model.Song
@@ -33,6 +32,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 object SearchQueryHelper : KoinComponent {
+    private val context by inject<Context>()
     private val songRepository by inject<SongRepository>()
     private val albumRepository by inject<AlbumRepository>()
     private val artistRepository by inject<ArtistRepository>()
@@ -68,29 +68,35 @@ object SearchQueryHelper : KoinComponent {
             return songRepository.songs()
         }
 
+        val rules = VoiceSearchLocales.rulesFor(context)
+
         // 1. Focused lookups with partial + fuzzy matching
         val focusedResult = when {
             mediaFocus == MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE || playlistName != null -> {
-                findPlaylistSongs((playlistName ?: rawQuery).orEmpty(), repository.fetchPlaylistWithSongs())
+                findPlaylistSongs(
+                    (playlistName ?: rawQuery).orEmpty(),
+                    repository.fetchPlaylistWithSongs(),
+                    rules
+                )
             }
 
             mediaFocus == MediaStore.Audio.Artists.ENTRY_CONTENT_TYPE -> {
-                findArtistSongs((artistName ?: rawQuery).orEmpty())
+                findArtistSongs((artistName ?: rawQuery).orEmpty(), rules)
             }
 
             mediaFocus == MediaStore.Audio.Albums.ENTRY_CONTENT_TYPE -> {
-                findAlbumSongs((albumName ?: rawQuery).orEmpty(), artistName)
+                findAlbumSongs((albumName ?: rawQuery).orEmpty(), artistName, rules)
             }
 
             mediaFocus == MediaStore.Audio.Genres.ENTRY_CONTENT_TYPE || genreName != null -> {
-                findGenreSongs((genreName ?: rawQuery).orEmpty())
+                findGenreSongs((genreName ?: rawQuery).orEmpty(), rules)
             }
 
             mediaFocus == MediaStore.Audio.Media.ENTRY_CONTENT_TYPE ||
                 titleName != null ||
                 artistName != null ||
                 albumName != null -> {
-                findByStructuredFields(titleName, artistName, albumName)
+                findByStructuredFields(titleName, artistName, albumName, rules)
             }
 
             else -> emptyList()
@@ -106,14 +112,13 @@ object SearchQueryHelper : KoinComponent {
                 .takeIf { it.isNotBlank() }
             ?: return emptyList()
 
-        val prepared = FuzzySearchMatcher.prepare(fallbackQuery)
+        val prepared = FuzzySearchMatcher.prepare(fallbackQuery, rules)
         if (prepared.isEmpty) return emptyList()
 
         val allSongs = songRepository.songs()
         val roomPlaylists = repository.fetchPlaylistWithSongs()
 
         val bestSongMatch = findBestSongMatch(prepared, allSongs)
-        // Fast-path: near-exact song title match wins immediately
         if (bestSongMatch != null && bestSongMatch.score >= 0.96) {
             return bestSongMatch.songs
         }
@@ -166,7 +171,6 @@ object SearchQueryHelper : KoinComponent {
         if (scored.isEmpty()) return null
 
         val topScore = scored.first().second
-        // Keep the top hit and any very closely tied matches, followed by related songs by the artist
         val closeMatches = scored
             .takeWhile { it.second >= topScore - 0.05 }
             .take(15)
@@ -183,18 +187,9 @@ object SearchQueryHelper : KoinComponent {
         var bestScore = 0.0
         var bestSongs: List<Song> = emptyList()
 
-        val localizedFavorites = App.getContext().getString(R.string.favorites)
-        val favoriteAliases = listOf(
-            "favorites",
-            "favourites",
-            "favoriten",
-            "lieblingslieder",
-            "lieblingssongs",
-            localizedFavorites
-        )
-        val favScore = favoriteAliases.maxOf { alias ->
+        val favScore = prepared.rules.favoriteAliases.maxOfOrNull { alias ->
             FuzzySearchMatcher.scoreTextMatch(prepared, alias)
-        }
+        } ?: 0.0
         if (favScore >= 0.80) {
             val favSongs = repository.favoritePlaylistSongs().toSongs()
             if (favSongs.isNotEmpty()) {
@@ -298,19 +293,23 @@ object SearchQueryHelper : KoinComponent {
 
     private suspend fun findPlaylistSongs(
         target: String,
-        roomPlaylists: List<PlaylistWithSongs>
+        roomPlaylists: List<PlaylistWithSongs>,
+        rules: VoiceSearchLocales.LocaleRules
     ): List<Song> {
         if (target.isBlank()) return emptyList()
-        val prepared = FuzzySearchMatcher.prepare(target)
+        val prepared = FuzzySearchMatcher.prepare(target, rules)
         return findBestPlaylistMatch(prepared, roomPlaylists)?.songs ?: emptyList()
     }
 
-    private fun findArtistSongs(target: String): List<Song> {
+    private fun findArtistSongs(
+        target: String,
+        rules: VoiceSearchLocales.LocaleRules
+    ): List<Song> {
         if (target.isBlank()) return emptyList()
-        val prepared = FuzzySearchMatcher.prepare(target)
+        val prepared = FuzzySearchMatcher.prepare(target, rules)
         if (prepared.isEmpty) return emptyList()
 
-        val allArtists = (artistRepository.artists() + artistRepository.albumArtists())
+        val allArtists = artistRepository.artists() + artistRepository.albumArtists()
         val scored = allArtists.mapNotNull { artist ->
             val score = FuzzySearchMatcher.scoreTextMatch(prepared, artist.name)
             if (score >= FuzzySearchMatcher.DEFAULT_THRESHOLD) artist to score else null
@@ -327,11 +326,16 @@ object SearchQueryHelper : KoinComponent {
         return combined.values.toList()
     }
 
-    private fun findAlbumSongs(target: String, artistName: String?): List<Song> {
+    private fun findAlbumSongs(
+        target: String,
+        artistName: String?,
+        rules: VoiceSearchLocales.LocaleRules
+    ): List<Song> {
         if (target.isBlank()) return emptyList()
-        val preparedAlbum = FuzzySearchMatcher.prepare(target)
+        val preparedAlbum = FuzzySearchMatcher.prepare(target, rules)
         if (preparedAlbum.isEmpty) return emptyList()
-        val preparedArtist = artistName?.let { FuzzySearchMatcher.prepare(it) }?.takeUnless { it.isEmpty }
+        val preparedArtist = artistName?.let { FuzzySearchMatcher.prepare(it, rules) }
+            ?.takeUnless { it.isEmpty }
 
         val scored = albumRepository.albums().mapNotNull { album ->
             val albumScore = FuzzySearchMatcher.scoreTextMatch(preparedAlbum, album.title)
@@ -364,21 +368,28 @@ object SearchQueryHelper : KoinComponent {
         return combined.values.toList()
     }
 
-    private fun findGenreSongs(target: String): List<Song> {
+    private fun findGenreSongs(
+        target: String,
+        rules: VoiceSearchLocales.LocaleRules
+    ): List<Song> {
         if (target.isBlank()) return emptyList()
-        val prepared = FuzzySearchMatcher.prepare(target)
+        val prepared = FuzzySearchMatcher.prepare(target, rules)
         return findBestGenreMatch(prepared)?.songs ?: emptyList()
     }
 
     private fun findByStructuredFields(
         titleName: String?,
         artistName: String?,
-        albumName: String?
+        albumName: String?,
+        rules: VoiceSearchLocales.LocaleRules
     ): List<Song> {
         val allSongs = songRepository.songs()
-        val preparedTitle = titleName?.let { FuzzySearchMatcher.prepare(it) }?.takeUnless { it.isEmpty }
-        val preparedArtist = artistName?.let { FuzzySearchMatcher.prepare(it) }?.takeUnless { it.isEmpty }
-        val preparedAlbum = albumName?.let { FuzzySearchMatcher.prepare(it) }?.takeUnless { it.isEmpty }
+        val preparedTitle = titleName?.let { FuzzySearchMatcher.prepare(it, rules) }
+            ?.takeUnless { it.isEmpty }
+        val preparedArtist = artistName?.let { FuzzySearchMatcher.prepare(it, rules) }
+            ?.takeUnless { it.isEmpty }
+        val preparedAlbum = albumName?.let { FuzzySearchMatcher.prepare(it, rules) }
+            ?.takeUnless { it.isEmpty }
 
         if (preparedTitle == null && preparedArtist == null && preparedAlbum == null) {
             return emptyList()
@@ -416,8 +427,6 @@ object SearchQueryHelper : KoinComponent {
         }.sortedByDescending { it.second }
 
         if (scored.isEmpty()) {
-            // If Gemini put extra words in artist/album that don't match local ID3 tags,
-            // fall back to matching the requested title alone with high confidence.
             if (preparedTitle != null && (preparedArtist != null || preparedAlbum != null)) {
                 val titleOnly = allSongs.mapNotNull { song ->
                     val score = FuzzySearchMatcher.scoreTextMatch(preparedTitle, song.title)
@@ -425,7 +434,10 @@ object SearchQueryHelper : KoinComponent {
                 }.sortedByDescending { it.second }
                 if (titleOnly.isNotEmpty()) {
                     val topScore = titleOnly.first().second
-                    val matches = titleOnly.takeWhile { it.second >= topScore - 0.05 }.take(15).map { it.first }
+                    val matches = titleOnly
+                        .takeWhile { it.second >= topScore - 0.05 }
+                        .take(15)
+                        .map { it.first }
                     val first = matches.first()
                     return buildQueueAroundMatches(matches, allSongs.filter { it.artistId == first.artistId })
                 }
