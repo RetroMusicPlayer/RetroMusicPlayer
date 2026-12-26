@@ -33,6 +33,7 @@ import android.graphics.drawable.Drawable
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.Handler
@@ -55,6 +56,7 @@ import androidx.core.content.getSystemService
 import androidx.core.os.BundleCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.media.MediaBrowserServiceCompat
+import androidx.media.utils.MediaConstants
 import androidx.preference.PreferenceManager
 import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.ALBUM_ART_ON_LOCK_SCREEN
@@ -66,6 +68,7 @@ import code.name.monkey.retromusic.PLAYBACK_SPEED
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.TOGGLE_HEADSET
 import code.name.monkey.retromusic.activities.LockScreenActivity
+import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.appwidgets.AppWidgetBig
 import code.name.monkey.retromusic.appwidgets.AppWidgetCard
 import code.name.monkey.retromusic.appwidgets.AppWidgetCircle
@@ -81,6 +84,7 @@ import code.name.monkey.retromusic.extensions.uri
 import code.name.monkey.retromusic.glide.BlurTransformation
 import code.name.monkey.retromusic.glide.RetroGlideExtension.getSongModel
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
+import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.ShuffleHelper.makeShuffleList
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.model.Song.Companion.emptySong
@@ -148,7 +152,7 @@ class MusicService : MediaBrowserServiceCompat(),
     private val mMusicProvider = get<AutoMusicProvider>(AutoMusicProvider::class.java)
     private lateinit var storage: PersistentStorage
     private var trackEndedByCrossfade = false
-    private val serviceScope = CoroutineScope(Job() + Main)
+    val serviceScope = CoroutineScope(Job() + Main)
 
     @JvmField
     var position = -1
@@ -656,7 +660,10 @@ class MusicService : MediaBrowserServiceCompat(),
             val isRecentRequest = rootHints?.getBoolean(BrowserRoot.EXTRA_RECENT) ?: false
             val browserRootPath =
                 if (isRecentRequest) AutoMediaIDHelper.RECENT_ROOT else AutoMediaIDHelper.MEDIA_ID_ROOT
-            BrowserRoot(browserRootPath, null)
+            val extras = Bundle().apply {
+                putBoolean(MediaConstants.BROWSER_SERVICE_EXTRAS_KEY_SEARCH_SUPPORTED, true)
+            }
+            BrowserRoot(browserRootPath, extras)
         }
     }
 
@@ -664,10 +671,32 @@ class MusicService : MediaBrowserServiceCompat(),
         parentId: String,
         result: Result<List<MediaBrowserCompat.MediaItem>>,
     ) {
-        if (parentId == AutoMediaIDHelper.RECENT_ROOT) {
-            result.sendResult(listOf(storage.recentSong()))
-        } else {
-            result.sendResult(mMusicProvider.getChildren(parentId, resources))
+        when (parentId) {
+            AutoMediaIDHelper.MEDIA_ID_EMPTY_ROOT -> {
+                result.sendResult(emptyList())
+            }
+
+            AutoMediaIDHelper.RECENT_ROOT -> {
+                result.sendResult(storage.recentSongOrNull()?.let { listOf(it) } ?: emptyList())
+            }
+
+            else -> {
+                result.detach()
+                serviceScope.launch(IO) {
+                    result.sendResult(mMusicProvider.getChildren(parentId, resources))
+                }
+            }
+        }
+    }
+
+    override fun onSearch(
+        query: String,
+        extras: Bundle?,
+        result: Result<MutableList<MediaBrowserCompat.MediaItem>>,
+    ) {
+        result.detach()
+        serviceScope.launch(IO) {
+            result.sendResult(mMusicProvider.search(query, extras, resources).toMutableList())
         }
     }
 
@@ -862,6 +891,19 @@ class MusicService : MediaBrowserServiceCompat(),
         }
     }
 
+    fun playFromUri(uri: Uri, startPlaying: Boolean = true) {
+        serviceScope.launch(IO) {
+            val songs = MusicPlayerRemote.resolveSongsFromUri(this@MusicService, uri)
+            withContext(Main) {
+                if (!songs.isNullOrEmpty()) {
+                    openQueue(songs, 0, startPlaying)
+                } else {
+                    showToast(R.string.unplayable_file)
+                }
+            }
+        }
+    }
+
     @Synchronized
     fun prepareNextImpl() {
         try {
@@ -959,7 +1001,7 @@ class MusicService : MediaBrowserServiceCompat(),
         }
     }
 
-    private suspend fun restoreQueuesAndPositionIfNecessary() {
+    suspend fun restoreQueuesAndPositionIfNecessary() {
         if (!queuesRestored && playingQueue.isEmpty()) {
             withContext(IO) {
                 val restoredQueue =
@@ -1048,13 +1090,50 @@ class MusicService : MediaBrowserServiceCompat(),
     }
 
     fun updateMediaSessionPlaybackState() {
+        val state = when {
+            isPlaying -> PlaybackStateCompat.STATE_PLAYING
+            currentSong != emptySong -> PlaybackStateCompat.STATE_PAUSED
+            else -> PlaybackStateCompat.STATE_STOPPED
+        }
+        val activeQueueItemId = if (getPosition() in playingQueue.indices) {
+            getPosition().toLong()
+        } else {
+            MediaSessionCompat.QueueItem.UNKNOWN_ID.toLong()
+        }
+        val stateBuilder = PlaybackStateCompat.Builder()
+            .setActions(MEDIA_SESSION_ACTIONS)
+            .setActiveQueueItemId(activeQueueItemId)
+            .setState(
+                state,
+                songProgressMillis.toLong().coerceAtLeast(0L),
+                playbackSpeed
+            )
+        setCustomAction(stateBuilder)
+        mediaSession?.setPlaybackState(stateBuilder.build())
+    }
+
+    fun setMediaSessionConnecting() {
         val stateBuilder = PlaybackStateCompat.Builder()
             .setActions(MEDIA_SESSION_ACTIONS)
             .setState(
-                if (isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
-                songProgressMillis.toLong(),
+                PlaybackStateCompat.STATE_CONNECTING,
+                songProgressMillis.toLong().coerceAtLeast(0L),
                 playbackSpeed
             )
+        setCustomAction(stateBuilder)
+        mediaSession?.setPlaybackState(stateBuilder.build())
+    }
+
+    fun setMediaSessionError(errorMessage: String) {
+        val state = when {
+            isPlaying -> PlaybackStateCompat.STATE_PLAYING
+            currentSong != emptySong -> PlaybackStateCompat.STATE_PAUSED
+            else -> PlaybackStateCompat.STATE_STOPPED
+        }
+        val stateBuilder = PlaybackStateCompat.Builder()
+            .setActions(MEDIA_SESSION_ACTIONS)
+            .setState(state, songProgressMillis.toLong().coerceAtLeast(0L), playbackSpeed)
+            .setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, errorMessage)
         setCustomAction(stateBuilder)
         mediaSession?.setPlaybackState(stateBuilder.build())
     }
@@ -1436,10 +1515,26 @@ class MusicService : MediaBrowserServiceCompat(),
             mediaButtonReceiverComponentName,
             mediaButtonReceiverPendingIntent
         )
+        @Suppress("DEPRECATION")
+        mediaSession?.setFlags(
+            MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
+                MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS
+        )
+        val sessionActivityIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val sessionActivityPendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            sessionActivityIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        mediaSession?.setSessionActivity(sessionActivityPendingIntent)
         val mediaSessionCallback = MediaSessionCallback(this)
         mediaSession?.setCallback(mediaSessionCallback)
         mediaSession?.isActive = true
         mediaSession?.setMediaButtonReceiver(mediaButtonReceiverPendingIntent)
+        updateMediaSessionPlaybackState()
     }
 
     inner class MusicBinder : Binder() {
@@ -1490,8 +1585,16 @@ class MusicService : MediaBrowserServiceCompat(),
         private const val MEDIA_SESSION_ACTIONS = (PlaybackStateCompat.ACTION_PLAY
                 or PlaybackStateCompat.ACTION_PAUSE
                 or PlaybackStateCompat.ACTION_PLAY_PAUSE
+                or PlaybackStateCompat.ACTION_PREPARE
+                or PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH
+                or PlaybackStateCompat.ACTION_PREPARE_FROM_SEARCH
+                or PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID
+                or PlaybackStateCompat.ACTION_PREPARE_FROM_MEDIA_ID
+                or PlaybackStateCompat.ACTION_PLAY_FROM_URI
+                or PlaybackStateCompat.ACTION_PREPARE_FROM_URI
                 or PlaybackStateCompat.ACTION_SKIP_TO_NEXT
                 or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
+                or PlaybackStateCompat.ACTION_SKIP_TO_QUEUE_ITEM
                 or PlaybackStateCompat.ACTION_STOP
                 or PlaybackStateCompat.ACTION_SEEK_TO)
     }

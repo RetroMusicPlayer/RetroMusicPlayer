@@ -10,13 +10,13 @@ val Song.uri get() = MusicUtil.getSongFileUri(songId = id)
 val Song.albumArtUri get() = MusicUtil.getMediaStoreAlbumCoverUri(albumId)
 
 fun ArrayList<Song>.toMediaSessionQueue(): List<QueueItem> {
-    return map { song ->
+    return mapIndexed { index, song ->
         val mediaDescription = MediaDescriptionCompat.Builder()
             .setMediaId(song.id.toString())
             .setTitle(song.title)
             .setSubtitle(song.artistName)
             .setIconUri(song.albumArtUri)
             .build()
-        QueueItem(mediaDescription, song.hashCode().toLong())
+        QueueItem(mediaDescription, index.toLong())
     }
 }

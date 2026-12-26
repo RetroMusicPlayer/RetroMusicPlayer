@@ -2,11 +2,12 @@ package code.name.monkey.retromusic.auto
 
 import android.content.Context
 import android.net.Uri
+import android.os.Bundle
 import android.support.v4.media.MediaBrowserCompat
 import android.support.v4.media.MediaDescriptionCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
-import androidx.core.os.bundleOf
+import androidx.media.utils.MediaConstants
 
 
 internal object AutoMediaItem {
@@ -16,7 +17,9 @@ internal object AutoMediaItem {
 
     internal class Builder(private val mContext: Context) {
         private var mBuilder: MediaDescriptionCompat.Builder?
+        private var mExtras: Bundle? = null
         private var mFlags = 0
+
         fun path(fullPath: String): Builder {
             mBuilder?.setMediaId(fullPath)
             return this
@@ -43,27 +46,37 @@ internal object AutoMediaItem {
 
         fun icon(iconDrawableId: Int): Builder {
             mBuilder?.setIconBitmap(
-                    ResourcesCompat.getDrawable(
-                        mContext.resources,
-                        iconDrawableId,
-                        mContext.theme
-                    )?.toBitmap()
+                ResourcesCompat.getDrawable(
+                    mContext.resources,
+                    iconDrawableId,
+                    mContext.theme
+                )?.toBitmap()
             )
             return this
         }
 
         fun gridLayout(isGrid: Boolean): Builder {
-
-            val hints = bundleOf(
-                CONTENT_STYLE_SUPPORTED to true,
-                CONTENT_STYLE_BROWSABLE_HINT to
-                        if (isGrid) CONTENT_STYLE_GRID_ITEM_HINT_VALUE
-                        else CONTENT_STYLE_LIST_ITEM_HINT_VALUE,
-                CONTENT_STYLE_PLAYABLE_HINT to
-                        if (isGrid) CONTENT_STYLE_GRID_ITEM_HINT_VALUE
-                        else CONTENT_STYLE_LIST_ITEM_HINT_VALUE
+            val extras = mExtras ?: Bundle().also { mExtras = it }
+            extras.putBoolean(CONTENT_STYLE_SUPPORTED, true)
+            extras.putInt(
+                CONTENT_STYLE_BROWSABLE_HINT,
+                if (isGrid) CONTENT_STYLE_GRID_ITEM_HINT_VALUE
+                else CONTENT_STYLE_LIST_ITEM_HINT_VALUE
             )
-            mBuilder?.setExtras(hints)
+            extras.putInt(
+                CONTENT_STYLE_PLAYABLE_HINT,
+                if (isGrid) CONTENT_STYLE_GRID_ITEM_HINT_VALUE
+                else CONTENT_STYLE_LIST_ITEM_HINT_VALUE
+            )
+            return this
+        }
+
+        fun groupTitle(groupTitle: String): Builder {
+            val extras = mExtras ?: Bundle().also { mExtras = it }
+            extras.putString(
+                MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE,
+                groupTitle
+            )
             return this
         }
 
@@ -78,8 +91,10 @@ internal object AutoMediaItem {
         }
 
         fun build(): MediaBrowserCompat.MediaItem {
+            mExtras?.let { mBuilder?.setExtras(it) }
             val result = MediaBrowserCompat.MediaItem(mBuilder!!.build(), mFlags)
             mBuilder = null
+            mExtras = null
             mFlags = 0
             return result
         }
@@ -87,7 +102,8 @@ internal object AutoMediaItem {
         init {
             mBuilder = MediaDescriptionCompat.Builder()
         }
-        companion  object{
+
+        companion object {
             // Hints - see https://developer.android.com/training/cars/media#default-content-style
             const val CONTENT_STYLE_SUPPORTED = "android.media.browse.CONTENT_STYLE_SUPPORTED"
             const val CONTENT_STYLE_BROWSABLE_HINT = "android.media.browse.CONTENT_STYLE_BROWSABLE_HINT"
@@ -95,6 +111,5 @@ internal object AutoMediaItem {
             const val CONTENT_STYLE_LIST_ITEM_HINT_VALUE = 1
             const val CONTENT_STYLE_GRID_ITEM_HINT_VALUE = 2
         }
-
     }
 }

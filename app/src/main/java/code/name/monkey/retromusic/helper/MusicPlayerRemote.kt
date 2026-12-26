@@ -402,52 +402,62 @@ object MusicPlayerRemote : KoinComponent {
         return false
     }
 
+    internal fun resolveSongsFromUri(context: Context, uri: Uri): List<Song>? {
+        var songs: List<Song>? = null
+        if (uri.scheme != null && uri.authority != null) {
+            if (uri.scheme == ContentResolver.SCHEME_CONTENT) {
+                var songId: String? = null
+                if (uri.authority == "com.android.providers.media.documents") {
+                    songId = getSongIdFromMediaProvider(uri)
+                } else if (uri.authority == "media") {
+                    songId = uri.lastPathSegment
+                }
+                if (songId != null) {
+                    songs = songId.toLongOrNull()?.let { id ->
+                        val song = songRepository.song(id)
+                        if (song != Song.emptySong) listOf(song) else null
+                    } ?: songRepository.songs(songId)
+                }
+            }
+        }
+        if (songs.isNullOrEmpty()) {
+            var songFile: File? = null
+            if (uri.authority != null && uri.authority == "com.android.externalstorage.documents") {
+                val path = uri.path?.split(":".toRegex(), 2)?.get(1)
+                if (path != null) {
+                    songFile = File(getExternalStorageDirectory(), path)
+                }
+            }
+            if (songFile == null) {
+                val path = getFilePathFromUri(context, uri)
+                if (path != null)
+                    songFile = File(path)
+            }
+            if (songFile == null && uri.path != null) {
+                songFile = File(uri.path!!)
+            }
+            if (songFile != null) {
+                songs = songRepository.songsByFilePath(songFile.absolutePath, true)
+            }
+        }
+        return songs
+    }
+
     @JvmStatic
     fun playFromUri(context: Context, uri: Uri) {
-        if (musicService != null) {
-
-            var songs: List<Song>? = null
-            if (uri.scheme != null && uri.authority != null) {
-                if (uri.scheme == ContentResolver.SCHEME_CONTENT) {
-                    var songId: String? = null
-                    if (uri.authority == "com.android.providers.media.documents") {
-                        songId = getSongIdFromMediaProvider(uri)
-                    } else if (uri.authority == "media") {
-                        songId = uri.lastPathSegment
-                    }
-                    if (songId != null) {
-                        songs = songRepository.songs(songId)
-                    }
-                }
-            }
-            if (songs.isNullOrEmpty()) {
-                var songFile: File? = null
-                if (uri.authority != null && uri.authority == "com.android.externalstorage.documents") {
-                    val path = uri.path?.split(":".toRegex(), 2)?.get(1)
-                    if (path != null) {
-                        songFile = File(getExternalStorageDirectory(), path)
-                    }
-                }
-                if (songFile == null) {
-                    val path = getFilePathFromUri(context, uri)
-                    if (path != null)
-                        songFile = File(path)
-                }
-                if (songFile == null && uri.path != null) {
-                    songFile = File(uri.path!!)
-                }
-                if (songFile != null) {
-                    songs = songRepository.songsByFilePath(songFile.absolutePath, true)
-                }
-            }
-            if (!songs.isNullOrEmpty()) {
-                openQueue(songs, 0, true)
-            } else {
-                try {
-                    context.showToast(R.string.unplayable_file)
-                } catch (e: Exception) {
-                    logE("The file is not listed in the media store")
-                }
+        val service = musicService
+        if (service != null) {
+            service.playFromUri(uri, startPlaying = true)
+            return
+        }
+        val songs = resolveSongsFromUri(context, uri)
+        if (!songs.isNullOrEmpty()) {
+            openQueue(songs, 0, true)
+        } else {
+            try {
+                context.showToast(R.string.unplayable_file)
+            } catch (e: Exception) {
+                logE("The file is not listed in the media store")
             }
         }
     }
