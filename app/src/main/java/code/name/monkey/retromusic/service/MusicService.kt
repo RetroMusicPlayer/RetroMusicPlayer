@@ -925,10 +925,11 @@ class MusicService : MediaBrowserServiceCompat(),
             rePosition(deletePosition)
         }
 
+        // position indexes playingQueue, so only the removal above adjusts it;
+        // adjusting again for originalPlayingQueue would shift it twice.
         val originalDeletePosition = originalPlayingQueue.indexOf(song)
         if (originalDeletePosition != -1) {
             originalPlayingQueue.removeAt(originalDeletePosition)
-            rePosition(originalDeletePosition)
         }
     }
 
