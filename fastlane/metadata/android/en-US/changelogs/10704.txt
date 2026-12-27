@@ -1,0 +1,5 @@
+Library sections now load independently, with faster genre counts on Android 11 and later.
+You can turn off automatic scrolling to the playing song.
+Folder browsing now shows Opus files and keeps the last item visible.
+Improved handling of emoji titles, artist names with slashes and lyrics for MIDI files.
+Fixed lock screen dismissal, playback after quitting and duplicate queue entries after deleting a song.

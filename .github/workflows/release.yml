@@ -1,31 +1,157 @@
-name: GitHub Release CI
+name: Prepare Android release
 
 on:
+  # Prepare a candidate once when a release branch is created. Never publish on tag pushes.
   push:
-    tags: [ '*' ]
+    branches: ['release/v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'New version matching the APKs, e.g. v7.0.4'
+        type: string
+        required: true
 
-env:
-  SIGNING_KEYSTORE_GITHUB: ${{ secrets.SIGNING_KEYSTORE_GITHUB }}
-  SIGNING_PROPERTIES_GITHUB: ${{ secrets.SIGNING_PROPERTIES_GITHUB }}
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
 
 jobs:
-  release:
+  build:
+    if: github.event_name == 'workflow_dispatch' || github.event.created
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          distribution: 'zulu'
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Setup Signing
-        run: ./ci_signing_setup.sh
-      - name: Build
-        run: ./gradlew app:assemble
-      - name: Github Release
-        uses: softprops/action-gh-release@v2
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the version against the last public release
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then TAG="${GITHUB_REF_NAME#release/}"; fi
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GITHUB_REF" == refs/heads/dev || "$GITHUB_REF" == "refs/heads/release/$TAG" ]]
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            echo "Refusing to reuse an existing tag"
+            exit 1
+          fi
+          previous=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          [[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$previous" != "$TAG" && "$(printf '%s\n' "$previous" "$TAG" | sort -V | tail -1)" == "$TAG" ]]
+          old_code=$(git show "refs/tags/$previous:app/build.gradle.kts" | sed -nE 's/^ +versionCode = ([0-9]+)$/\1/p')
+          [[ "$old_code" =~ ^[1-9][0-9]*$ ]]
+          echo "PREVIOUS_CODE=$old_code" >> "$GITHUB_ENV"
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          generate_release_notes: true
-          files: |
-            app/build/outputs/apk/fdroid/release/app-fdroid-release.apk
-            app/build/outputs/apk/normal/release/app-normal-release.apk
+          distribution: zulu
+          java-version: '21'
+      - name: Check and build both release variants without signing keys
+        run: >-
+          ./gradlew --no-daemon --no-configuration-cache
+          lint :app:lintFdroidRelease :app:lintNormalRelease
+          :app:assembleFdroidRelease :app:assembleNormalRelease
+      - name: Check package, version and alignment before requesting approval
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir unsigned
+          for flavor in normal fdroid; do
+            apk="app/build/outputs/apk/$flavor/release/app-$flavor-release-unsigned.apk"
+            "$tools/zipalign" -c -P 16 4 "$apk"
+            info=$("$tools/aapt2" dump badging "$apk")
+            [[ "$info" != *"application-debuggable"* ]]
+            code=$(sed -nE "s/^package: .*versionCode='([0-9]+)'.*/\1/p" <<< "$info")
+            [[ "$code" =~ ^[1-9][0-9]*$ && "$code" -gt "$PREVIOUS_CODE" ]]
+            [[ "$info" == *"package: name='code.name.monkey.retromusic' versionCode='$code' versionName='${TAG#v}'"* ]]
+            [[ "$code" == "${expected_code:-$code}" ]]
+            expected_code="$code"
+            cp "$apk" "unsigned/$flavor.apk"
+          done
+          echo "Review $TAG ($expected_code) at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: unsigned/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  sign-and-draft:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: github-release
+    permissions:
+      contents: write
+    steps:
+      # No checkout or Gradle here. Only the signing step receives the keystore.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: unsigned
+      - name: Ensure the Android signing tools are available
+        run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            sdkmanager "build-tools;35.0.0"
+          fi
+      - name: Sign both APKs and verify the pinned certificate
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.APK_STORE_PASSWORD }}
+          EXPECTED_SHA256: ${{ vars.APK_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${KEYSTORE_B64:?missing keystore}" "${STORE_PASS:?missing store password}"
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          ks=$(mktemp "$RUNNER_TEMP/retro.XXXXXXXX")
+          trap 'rm -f -- "$ks"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ks"
+          unset KEYSTORE_B64
+          mkdir signed
+          for flavor in normal fdroid; do
+            apk="signed/app-$flavor-release.apk"
+            "$tools/apksigner" sign --ks "$ks" --ks-type PKCS12 \
+              --ks-pass env:STORE_PASS --key-pass env:STORE_PASS --v4-signing-enabled false \
+              --out "$apk" "unsigned/$flavor.apk"
+            certs=$("$tools/apksigner" verify --verbose --print-certs "$apk")
+            [[ "$certs" == *"Number of signers: 1"$'\n'* ]]
+            [[ "$certs" != *"Android Debug"* ]]
+            fingerprint=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$certs")
+            [[ "$fingerprint" == "$EXPECTED_SHA256" ]]
+            "$tools/zipalign" -c -P 16 4 "$apk"
+          done
+          (cd signed && sha256sum *.apk > SHA256SUMS)
+      - name: Create a draft for manual testing and publication
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          CERTIFICATE: ${{ vars.APK_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then exit 1; fi
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TAG" \
+            --generate-notes --notes "Built from $GITHUB_SHA. APK signing certificate SHA-256: $CERTIFICATE" \
+            signed/app-normal-release.apk signed/app-fdroid-release.apk signed/SHA256SUMS
