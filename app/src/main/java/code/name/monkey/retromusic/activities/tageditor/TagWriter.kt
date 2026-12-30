@@ -152,10 +152,13 @@ class TagWriter {
                 var wroteArtwork = false
                 var deletedArtwork = false
 
-                for (filePath in info.filePaths!!) {
+                for ((index, filePath) in info.filePaths!!.withIndex()) {
                     try {
                         val originFile = File(filePath)
-                        val cacheFile = File(context.cacheDir, originFile.name)
+                        // Songs from different folders can share a file name, so each copy gets its own folder
+                        val cacheFolder = File(context.cacheDir, "tag_editor/$index")
+                        cacheFolder.mkdirs()
+                        val cacheFile = File(cacheFolder, originFile.name)
                         cacheFiles.add(cacheFile)
 
                         originFile.inputStream().use { input ->
