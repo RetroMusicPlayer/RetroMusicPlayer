@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: 'Verify Play access without uploading, or publish to internal testers'
+        description: 'Verify Play access or publish to internal testers, then request a public GitHub APK release'
         type: choice
         required: true
         default: verify
@@ -143,6 +143,31 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" |
             jq -e 'any(.[]; .state == "approved" and .user.id == 2574895 and
               any(.environments[]; .name == "play-internal"))' > /dev/null
+      - name: Report whether Play signing is configured
+        env:
+          HAS_KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 != '' }}
+          HAS_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS != '' }}
+          HAS_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD != '' }}
+          HAS_CERT: ${{ vars.PLAY_UPLOAD_CERT_SHA256 != '' }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [[ "$HAS_KEYSTORE" == true ]] || missing+=(PLAY_UPLOAD_KEYSTORE_BASE64)
+          [[ "$HAS_ALIAS" == true ]] || missing+=(PLAY_UPLOAD_KEY_ALIAS)
+          [[ "$HAS_PASSWORD" == true ]] || missing+=(PLAY_UPLOAD_STORE_PASSWORD)
+          [[ "$HAS_CERT" == true ]] || missing+=(PLAY_UPLOAD_CERT_SHA256)
+          if ((${#missing[@]})); then
+            message="Play signing is not ready. Configure ${missing[*]} in play-internal."
+            echo "**$message** [Setup instructions]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/.github/play/README.md#play-console-and-upload-key)" >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$OPERATION" == publish ]]; then
+              echo "::error::$message"
+              exit 1
+            fi
+            echo "::warning::$message"
+          else
+            echo "Play signing settings are present. Publishing checks the key and password." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -187,3 +212,19 @@ jobs:
           VERSION: ${{ needs.version.outputs.name }}
           CODE: ${{ needs.version.outputs.code }}
         run: python3 .github/play/publish.py
+
+  github-release:
+    name: Publish both APKs on GitHub
+    needs: [version, internal]
+    if: >-
+      !cancelled() && needs.internal.result == 'success' &&
+      github.event_name == 'workflow_dispatch' && inputs.operation == 'publish' &&
+      github.repository_id == '142573775' && github.ref == 'refs/heads/dev' &&
+      github.actor_id == '2574895' && github.triggering_actor == 'h4h13'
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/release.yml
+    with:
+      operation: publish-after-play
+      tag: v${{ needs.version.outputs.name }}
