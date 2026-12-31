@@ -1,4 +1,4 @@
-# Sign Retro Music and send a build to internal testers
+# Release Retro Music on Google Play and GitHub
 
 Both workflows appear under **Actions** after the change lands on the default
 branch, `dev`. Only `h4h13` can run the release jobs and approve them.
@@ -9,21 +9,42 @@ GitHub-hosted runners build, sign and upload the release.
 
 | Workflow | Input | Environment | Result after approval |
 | --- | --- | --- | --- |
-| [Prepare Android release](../workflows/release.yml) | `v7.0.4` | `github-release` | A private GitHub draft with the Normal and F-Droid APKs and SHA-256 checksums |
-| [Google Play internal testing](../workflows/play.yml) | `verify` and `7.0.4` | `play-internal` | Check access and active version codes, then discard the temporary edit |
-| [Google Play internal testing](../workflows/play.yml) | `publish` and `7.0.4` | `play-internal` | Sign and upload the Normal AAB to internal testing |
+| [Google Play internal testing](../workflows/play.yml) | `verify` and `7.0.4` | `play-internal` | Check access and active version codes. Report missing signing settings without signing or uploading. |
+| [Google Play internal testing](../workflows/play.yml) | `publish` and `7.0.4` | `play-internal`, then `github-release` | Upload the Normal AAB to internal testing, then request separate approval to publish both APKs on GitHub. |
+| [GitHub APK release](../workflows/release.yml) | `draft` and `v7.0.4` | `github-release` | Prepare a GitHub draft with both signed APKs, checksums and release notes. |
+| [GitHub APK release](../workflows/release.yml) | `publish` and `v7.0.4` | `github-release` | Verify and publish an existing draft without rebuilding. |
 
 1. Set `versionName` and a fresh `versionCode` in `app/build.gradle.kts`. Include English release notes in
    `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (up to 500 characters).
 2. In **Actions**, choose the workflow and select **Run workflow** on `dev`. Enter the version.
    For Play, run `verify` first. It needs the Google connection but skips building, signing and uploading.
-   After it passes, run `publish` to send the build to testers. Skip the APK workflow if a draft already exists.
+   Check the signing summary. A successful API check alone cannot confirm a key or password.
+   When ready, run `publish` to send the build to testers.
 3. Before approving, `h4h13` should check the run summary, commit, workflow changes, CI results and notes.
    Confirm the Play version code is unused and resolve any pending edits in Play Console.
    Choose **Review deployments** and approve the named environment. Each workflow has its own approval.
 4. Check **Play Console > Testing > Internal testing** and test the update with a tester account.
-   If a run fails during upload, check Play Console before retrying. Promote a tested build from
-   Play Console separately when ready. This workflow has no production publishing option.
+   This step uses the existing tester list. The workflow never promotes a release to Play production.
+5. A successful Play upload queues a separate **public GitHub release**. Review the build summary
+   and any existing draft. Approve `github-release` to publish. Reject it to keep the update on Play
+   internal testing only. A failed or rejected GitHub job leaves the Play release in place.
+
+## What GitHub publishes
+
+GitHub hosts `app-normal-release.apk`, `app-fdroid-release.apk` and `SHA256SUMS`. The F-Droid
+flavor is a direct APK download. The F-Droid store manages its own releases separately.
+Each nonempty line of the versioned English Play changelog becomes a bullet under **What's new**.
+GitHub adds pull requests and contributor credits.
+
+The GitHub job reuses a matching draft and preserves its notes, files and source commit.
+It checks the package, version, certificate, source revision and file hashes before publishing.
+If the GitHub step fails after Play succeeds, **do not upload the same version code to Play again**.
+Use **GitHub APK release** on `dev` with the `v` prefix. Choose `draft` only if no draft exists,
+then `publish` after review. A public tag cannot be reused.
+
+If GitHub refuses to publish an older draft because its source commit changes workflow files,
+review the original draft under **Releases** and use **Publish release** there. Keep the original
+tag target. See [GitHub's release permissions](https://docs.github.com/en/rest/releases/releases#update-a-release).
 
 GitHub APKs and Play installs have separate signing histories. Before making a draft public,
 compare its signer to the previous release with `apksigner verify --print-certs`. Android cannot
@@ -100,7 +121,9 @@ JSON key is needed. See [Google's federation guide](https://cloud.google.com/iam
    | `PLAY_UPLOAD_STORE_PASSWORD` | Keystore password |
    | `PLAY_UPLOAD_KEY_PASSWORD` | Key password, optional when it matches the store password |
 
-   An optional one-time alternative for provisioning these secrets is
-   `bash .github/play/setup-upload-key.sh` from a trusted checkout with GitHub CLI, jq and JDK 21.
-   It verifies the certificate and credentials before sending them to the protected GitHub environment.
-   All releases run in GitHub Actions.
+   For one-time setup, use `bash .github/play/setup-upload-key.sh` from a trusted checkout
+   with GitHub CLI, jq, OpenSSL and JDK 21. On macOS add `--choose-file` for a file picker.
+   The helper compares the certificate to `PLAY_UPLOAD_CERT_SHA256`, copies only that private key
+   into a temporary PKCS12 keystore and sets a random password for GitHub. It asks before
+   replacing the four secrets. Your source keystore and original passwords stay on the device.
+   Prefer a separate Play upload key so GitHub never needs the app signing key.
