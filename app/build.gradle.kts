@@ -21,21 +21,19 @@ android {
         }
 
         applicationId = namespace
-        versionCode = 10703
-        versionName = "7.0.3"
+        versionCode = 10704
+        versionName = "7.0.4"
 
         buildConfigField("String", "GOOGLE_PLAY_LICENSING_KEY", "\"${getProperty(getProperties("../public.properties"), "GOOGLE_PLAY_LICENSE_KEY")}\"")
     }
-    val signingProperties = getProperties("retro.properties")
-    val theSigningConfig = if (signingProperties != null) {
+    // Without local release credentials, produce unsigned APKs for isolated CI signing.
+    val releaseSigning = getProperties("retro.properties")?.let { signingProperties ->
         signingConfigs.create("release") {
             storeFile = file(getProperty(signingProperties, "storeFile"))
             keyAlias = getProperty(signingProperties, "keyAlias")
             storePassword = getProperty(signingProperties, "storePassword")
             keyPassword = getProperty(signingProperties, "keyPassword")
         }
-    } else {
-        signingConfigs.getByName("debug")
     }
 
     buildTypes {
@@ -46,10 +44,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = theSigningConfig
+            signingConfig = releaseSigning
         }
         getByName("debug") {
-            signingConfig = theSigningConfig
             applicationIdSuffix = ".debug"
             versionNameSuffix = " DEBUG"
         }

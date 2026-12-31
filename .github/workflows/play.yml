@@ -1,0 +1,189 @@
+name: Google Play internal testing
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - app/build.gradle.kts
+      - fastlane/metadata/android/en-US/changelogs/**
+      - .github/workflows/play.yml
+      - .github/play/**
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: 'Verify Play access without uploading, or publish to internal testers'
+        type: choice
+        required: true
+        default: verify
+        options: [verify, publish]
+      version:
+        description: 'Version on dev, e.g. 7.0.4'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.repository_id == '142573775' && github.ref == 'refs/heads/dev' &&
+      github.actor_id == '2574895' && github.triggering_actor == 'h4h13')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.check.outputs.name }}
+      code: ${{ steps.check.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /app/build.gradle.kts
+            /fastlane/metadata/android/en-US/changelogs/
+      - name: Check the requested version and release notes
+        id: check
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          code=$(sed -nE 's/^ +versionCode = ([0-9]+)$/\1/p' app/build.gradle.kts)
+          name=$(sed -nE 's/^ +versionName = "([^"]+)"$/\1/p' app/build.gradle.kts)
+          [[ "$code" =~ ^[1-9][0-9]*$ && "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$REQUESTED" != "$name" ]]; then
+            echo "::error::Expected the version on dev ($name)"
+            exit 1
+          fi
+          notes="fastlane/metadata/android/en-US/changelogs/$code.txt"
+          grep -q '[^[:space:]]' "$notes"
+          [[ $(wc -m < "$notes") -le 500 ]]
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+  bundle:
+    needs: version
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.actor_id == '2574895' && github.triggering_actor == 'h4h13' && inputs.operation == 'publish')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Test Play publishing offline
+        run: python3 -B .github/play/test_publish.py
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Lint and build the unsigned Play bundle
+        run: ./gradlew --no-daemon --no-configuration-cache :app:lintNormalRelease :app:bundleNormalRelease
+      - name: Verify the bundle and summarize the candidate
+        env:
+          VERSION: ${{ needs.version.outputs.name }}
+          CODE: ${{ needs.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o bundletool.jar
+          echo 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  bundletool.jar' | sha256sum -c -
+          bundle=app/build/outputs/bundle/normalRelease/app-normal-release.aab
+          java -jar bundletool.jar validate --bundle="$bundle"
+          java -jar bundletool.jar dump manifest --bundle="$bundle" > manifest.xml
+          python3 .github/play/verify.py "$bundle" manifest.xml
+          {
+            echo "## Google Play internal testing · $VERSION ($CODE)"
+            echo "Commit $GITHUB_SHA"
+            echo
+            sha256sum "$bundle"
+            echo
+            cat "fastlane/metadata/android/en-US/changelogs/$CODE.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch'
+        id: upload
+        with:
+          name: play-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: app/build/outputs/bundle/normalRelease/app-normal-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
+  internal:
+    name: Google Play internal testing · ${{ inputs.operation }} · ${{ needs.version.outputs.name }} (${{ needs.version.outputs.code }})
+    needs: [version, bundle]
+    # Verification skips the build and never requests the upload key.
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '142573775' && github.ref == 'refs/heads/dev' &&
+      github.actor_id == '2574895' && github.triggering_actor == 'h4h13' &&
+      needs.version.result == 'success' &&
+      ((inputs.operation == 'verify' && needs.bundle.result == 'skipped') ||
+      (inputs.operation == 'publish' && needs.bundle.result == 'success'))
+    environment: play-internal
+    concurrency:
+      group: play-internal
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - name: Require the owner's approval for this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" |
+            jq -e 'any(.[]; .state == "approved" and .user.id == 2574895 and
+              any(.environments[]; .name == "play-internal"))' > /dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/play
+            fastlane/metadata/android/en-US/changelogs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.operation == 'publish'
+        with:
+          artifact-ids: ${{ needs.bundle.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: unsigned
+      - name: Sign with the registered Play upload key
+        if: inputs.operation == 'publish'
+        env:
+          KEYSTORE_B64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+          CERT_SHA256: ${{ vars.PLAY_UPLOAD_CERT_SHA256 }}
+        run: bash .github/play/sign.sh
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        id: auth
+        with:
+          workload_identity_provider: ${{ vars.PLAY_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Verify access to the internal testing track
+        if: inputs.operation == 'verify'
+        env:
+          PLAY_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CODE: ${{ needs.version.outputs.code }}
+        run: python3 .github/play/publish.py --verify
+      - name: Validate and send to internal testers
+        if: inputs.operation == 'publish'
+        env:
+          PLAY_TOKEN: ${{ steps.auth.outputs.access_token }}
+          VERSION: ${{ needs.version.outputs.name }}
+          CODE: ${{ needs.version.outputs.code }}
+        run: python3 .github/play/publish.py
