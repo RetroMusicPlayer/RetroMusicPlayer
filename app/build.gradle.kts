@@ -97,6 +97,8 @@ android {
 
 
 dependencies {
+    testImplementation(libs.junit)
+
     implementation(project(":appthemehelper"))
     implementation(libs.gridLayout)
 

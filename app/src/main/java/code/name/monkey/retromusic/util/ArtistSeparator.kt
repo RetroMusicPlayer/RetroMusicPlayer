@@ -18,6 +18,13 @@ object ArtistSeparator {
         if (it == "/") "\\s+/\\s+" else Regex.escape(it)
     }.toRegex(RegexOption.IGNORE_CASE)
 
+    // Remove wrappers only when they surround a featuring credit, leaving other
+    // bracketed parts of artist names untouched.
+    private val bracketedFeaturingCreditRegex = Regex(
+        """\(\s*(?:feat\.|ft\.)[^()]*\)|\[\s*(?:feat\.|ft\.)[^\[\]]*\]""",
+        RegexOption.IGNORE_CASE
+    )
+
     /**
      * Splits artist names by common separators.
      * 
@@ -25,6 +32,7 @@ object ArtistSeparator {
      * - `"Artist1 / Artist2"` → `["Artist1", "Artist2"]`
      * - `"AC/DC"` → `["AC/DC"]`
      * - `"Artist1 feat. Artist2"` → `["Artist1", "Artist2"]`
+     * - `"Artist1 (ft. Artist2)"` → `["Artist1", "Artist2"]`
      * - `"Artist1, Artist2, Artist3"` → `["Artist1", "Artist2", "Artist3"]`
      * 
      * @param artistString The artist name(s) to split
@@ -36,7 +44,11 @@ object ArtistSeparator {
             return emptyList()
         }
 
-        return artistString.split(regex)
+        val unbracketedArtistString = bracketedFeaturingCreditRegex.replace(artistString) { match ->
+            match.value.substring(1, match.value.lastIndex)
+        }
+
+        return unbracketedArtistString.split(regex)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
