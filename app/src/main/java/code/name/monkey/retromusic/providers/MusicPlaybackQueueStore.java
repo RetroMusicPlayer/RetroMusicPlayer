@@ -200,6 +200,7 @@ public class MusicPlaybackQueueStore extends SQLiteOpenHelper {
           values.put(AudioColumns.ARTIST_ID, song.getArtistId());
           values.put(AudioColumns.ARTIST, song.getArtistName());
           values.put(AudioColumns.COMPOSER, song.getComposer());
+          values.put("album_artist", song.getAlbumArtist());
 
           database.insert(tableName, null, values);
         }
