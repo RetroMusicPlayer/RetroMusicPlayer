@@ -603,6 +603,10 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
         supportFragmentManager.executePendingTransactions()
         playerFragment = whichFragment(R.id.playerFragmentContainer)
         miniPlayerFragment = whichFragment<MiniPlayerFragment>(R.id.miniPlayerFragment)
-        miniPlayerFragment?.view?.setOnClickListener { expandPanel() }
+        miniPlayerFragment?.view?.setOnClickListener {
+            // The mini player stays focusable while hidden, so a D-pad or keyboard
+            // can still click it when the queue is empty.
+            if (MusicPlayerRemote.playingQueue.isNotEmpty()) expandPanel()
+        }
     }
 }

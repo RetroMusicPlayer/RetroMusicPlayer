@@ -275,6 +275,8 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
     }
 
     protected open fun toggleFavorite(song: Song) {
+        // Song.emptySong (id -1) is only a placeholder, never store it in Favorites.
+        if (song.id == Song.emptySong.id) return
         lifecycleScope.launch(IO) {
             val playlist: PlaylistEntity = libraryViewModel.favoritePlaylist()
             val songEntity = song.toSongEntity(playlist.playListId)
