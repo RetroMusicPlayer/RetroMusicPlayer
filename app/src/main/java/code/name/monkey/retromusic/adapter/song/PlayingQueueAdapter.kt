@@ -50,6 +50,11 @@ class PlayingQueueAdapter(
     PopupTextProvider {
 
     private var songToRemove: Song? = null
+    private var itemIds: LongArray = createItemIds(dataSet)
+
+    override fun getItemId(position: Int): Long {
+        return itemIds[position]
+    }
 
     override fun createViewHolder(view: View): SongAdapter.ViewHolder {
         return ViewHolder(view)
@@ -83,8 +88,14 @@ class PlayingQueueAdapter(
             .into(holder.image!!)
     }
 
+    override fun swapDataSet(dataSet: List<Song>) {
+        super.swapDataSet(dataSet)
+        itemIds = createItemIds(this.dataSet)
+    }
+
     fun swapDataSet(dataSet: List<Song>, position: Int) {
         this.dataSet = dataSet.toMutableList()
+        itemIds = createItemIds(this.dataSet)
         current = position
         notifyDataSetChanged()
     }
@@ -190,6 +201,21 @@ class PlayingQueueAdapter(
         private const val HISTORY = 0
         private const val CURRENT = 1
         private const val UP_NEXT = 2
+
+        /**
+         * The queue can contain the same song more than once, but stable ids must be unique.
+         * The first occurrence keeps the song id, repeats get their occurrence number added above
+         * the low 32 bits. This stays within the 56 bits advrecyclerview keeps of an item id.
+         */
+        private fun createItemIds(songs: List<Song>): LongArray {
+            val occurrences = HashMap<Long, Int>()
+            return LongArray(songs.size) { index ->
+                val id = songs[index].id
+                val occurrence = occurrences[id] ?: 0
+                occurrences[id] = occurrence + 1
+                id + (occurrence.toLong() shl 32)
+            }
+        }
     }
 
     override fun onSwipeItem(holder: ViewHolder, position: Int, result: Int): SwipeResultAction {
